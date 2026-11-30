@@ -172,7 +172,7 @@ canvas.addEventListener('touchend', endTouch); canvas.addEventListener('touchcan
 function addEnt(kind, pos, o = {}) {
   const d = ENEMIES[kind] || {};
   const e = { kind, team: 1, pos: pos.clone(), dir: V(0, 0, 1), vel: V(), speed: d.speed || 0, turn: d.turn || 0, hp: d.hp || 1, maxHp: d.hp || 1, r: d.r || 5, def: d, alive: true, state: 'attack', timer: 0, cd: rand(0.5, 2), bank: 0, objective: false, fighter: !!d.speed && !d.static, tgt: null, flashT: 0, ...o };
-  if (!e.mesh) { const v = kind === 'drone' ? ['drone', 'drone2', 'drone3'] : kind === 'inter' ? ['inter', 'inter2'] : [kind]; e.mesh = buildEnemy(v[(Math.random() * v.length) | 0]); }   // mehrere Rumpfformen je Typ
+  if (!e.mesh) { const v = kind === 'drone' ? ['drone', 'drone2', 'drone3'] : kind === 'inter' ? ['inter', 'inter2'] : [kind]; const vn = v[(Math.random() * v.length) | 0]; e.mesh = detailShip(buildEnemy(vn), vn); }   // mehrere Rumpfformen je Typ
   if (e.team === 1 && e.fighter && !d.big) { e.mesh.scale.setScalar(1.3); e.r *= 1.25; }   // Gegner größer als die eigenen Jäger
   e.mesh.position.copy(e.pos); world.add(e.mesh); G.ents.push(e); return e;
 }
@@ -210,7 +210,7 @@ function spawnCapital(dread) {
   G.center.copy(pos);
 }
 function addAlly() {
-  const i = G.ents.filter((e) => e.kind === 'ally').length, e = addEnt('ally', t1.set((i % 2 ? 1 : -1) * (22 + i * 9), 4, -18 - i * 8).applyQuaternion(P.quat).add(P.pos), { team: 0, mesh: buildPlayerShip(i % 3 === 2 ? 'wespe' : 'pfeil', true), speed: 76, turn: 1.7, r: 5, fighter: true, slot: i, hp: 1e9 });
+  const i = G.ents.filter((e) => e.kind === 'ally').length, e = addEnt('ally', t1.set((i % 2 ? 1 : -1) * (22 + i * 9), 4, -18 - i * 8).applyQuaternion(P.quat).add(P.pos), { team: 0, mesh: detailShip(buildPlayerShip(i % 3 === 2 ? 'wespe' : 'pfeil', true), i % 3 === 2 ? 'wespe' : 'pfeil'), speed: 76, turn: 1.7, r: 5, fighter: true, slot: i, hp: 1e9 });
   e.breakDist = 70; fx.flash(e.pos, 40, [0.6, 1.2, 3], 0.5); return e;
 }
 // Detailmodelle (GLB): werden nach dem Start nachgeladen; bis dahin und bei Fehlern gelten die eingebauten Formen
@@ -218,18 +218,19 @@ const MODEL_NAMES = { rock: ['rock1', 'rock2', 'rock3'] }, rockModels = [];
 const modelUrl = (n) => globalThis.NOVA_MODELS?.[n] || `./assets/models/${n}.glb`;
 function loadModel(n, done) { new GLTFLoader().load(modelUrl(n), (g) => { let m = null; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh && !m) m = o; }); if (m) done(m); }, undefined, () => {}); }
 if (save.set.quality !== 'low') for (const n of MODEL_NAMES.rock) loadModel(n, (m) => { const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); geo.center(); geo.computeBoundingSphere(); const k = 1.12 / geo.boundingSphere.radius; geo.scale(k, k, k); geo.computeBoundingSphere(); m.material.envMapIntensity = 0.6; rockModels.push({ geo, mat: m.material }); });
-// Spielerschiff: das Detailmodell ersetzt den Rumpf, Triebwerksglühen, Kanonen- und Düsenpunkte des eingebauten Modells bleiben
-const shipModels = {};
+// Detailmodelle für Schiffe und Stationen: das Modell ersetzt den Rumpf; leuchtende Teile (Triebwerke, Augen), Kanonen- und Düsenpunkte des eingebauten Modells bleiben
+const DETAIL = { pfeil: [0, 1], wespe: [0, 1], bastion: [0, 1], drone: [0, 1], drone2: [0, 1], drone3: [0, 1], inter: [0, 1], inter2: [0, 1], bomber: [0, 1], ace: [0, 1], kami: [0, 1], hauler: [0, 1], corvette: [0, 1], jammer: [0, 1], transport: [0, 1], buoy: [0, 0], sat: [0, 0], station: [0, 0] };   // [Drehung um X, Vierteldrehungen um Y]
+const detailModels = {};
 function detailShip(g, id) {
-  const m = shipModels[id]; if (!m || !g || g.userData.detailed) return g; g.userData.detailed = true;
+  const m = detailModels[id]; if (!m || !g || g.userData.detailed) return g; g.userData.detailed = true;
   const ob = new THREE.Box3().setFromObject(g), os = ob.getSize(new THREE.Vector3()), oc = ob.getCenter(new THREE.Vector3());
-  for (const ch of g.children) if (ch.isMesh && ch.material !== MATS.engine) ch.visible = false;
-  const d = new THREE.Mesh(m.geo, m.mat); d.scale.setScalar(os.z / m.len); d.position.set(0, oc.y, oc.z); g.add(d); return g;
+  for (const ch of g.children) if (ch.isMesh && !ch.material.isMeshBasicMaterial) ch.visible = false;
+  const d = new THREE.Mesh(m.geo, m.mat); d.scale.setScalar(Math.max(os.x, os.y, os.z) / m.max); d.position.copy(oc); g.add(d); return g;
 }
-if (save.set.quality !== 'low') loadModel('pfeil', (m) => {
-  const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); geo.rotateY(Math.PI / 2); geo.center(); geo.computeBoundingBox(); const s = geo.boundingBox.getSize(new THREE.Vector3());
-  m.material.envMapIntensity = 0.9; shipModels.pfeil = { geo, mat: m.material, len: s.z };
-  if (P.inner && P.def?.id === 'pfeil') detailShip(P.inner, 'pfeil'); for (const ch of showcase.children) if (save.ship === 'pfeil') detailShip(ch, 'pfeil');
+if (save.set.quality !== 'low') for (const id of Object.keys(DETAIL)) loadModel(id, (m) => {
+  const geo = m.geometry.clone(), [rx, ry] = DETAIL[id]; geo.applyMatrix4(m.matrixWorld); if (rx) geo.rotateX(rx * Math.PI / 2); if (ry) geo.rotateY(ry * Math.PI / 2); geo.center(); geo.computeBoundingBox(); const s = geo.boundingBox.getSize(new THREE.Vector3());
+  m.material.envMapIntensity = 0.9; detailModels[id] = { geo, mat: m.material, max: Math.max(s.x, s.y, s.z) };
+  if (P.inner && P.def?.id === id) detailShip(P.inner, id); for (const ch of showcase.children) if (save.ship === id) detailShip(ch, id);
 });
 function addRock(p, r, gen = 0) {
   const i = (Math.random() * 1000) | 0, rm = rockModels.length ? rockModels[i % rockModels.length] : null, mesh = new THREE.Mesh(rm ? rm.geo : rockGeos[i % rockGeos.length], rm ? rm.mat : ROCK_MATS[i % 3]); mesh.scale.setScalar(r); mesh.rotation.set(rand(6), rand(6), rand(6));
@@ -254,8 +255,8 @@ function startMission(m) {
   for (let i = 0; i < Math.max(14, env.asteroids); i++) {   // Asteroiden treiben durch jedes Kampfgebiet
     const r = rand(7, 40) * (Math.random() < 0.14 ? 2.2 : 1), p = randUnit(V()).multiplyScalar(rand(170, 1150)); p.y *= 0.45; p.z += 250; addRock(p, r);
   }
-  if (m.station) { const e = addEnt('station', V(-420, 50, 640), { team: 0, mesh: buildStation(), r: 34, hp: 1e9, fighter: false, solid: true, def: { name: 'Handelsstation' } }); e.mesh.rotation.z = 0.25; }
-  for (let i = 0; i < 4; i++) { const p = randUnit(V()).multiplyScalar(rand(260, 900)); p.y *= 0.4; p.z += 300; const e = addEnt('sat', p, { team: 0, mesh: buildSatellite(), r: 7, hp: 1e9, fighter: false, solid: true, def: { name: 'Relais-Satellit' } }); e.mesh.rotation.set(rand(6), rand(6), rand(6)); e.spin = rand(0.05, 0.2); }
+  if (m.station) { const e = addEnt('station', V(-420, 50, 640), { team: 0, mesh: detailShip(buildStation(), 'station'), r: 34, hp: 1e9, fighter: false, solid: true, def: { name: 'Handelsstation' } }); e.mesh.rotation.z = 0.25; }
+  for (let i = 0; i < 4; i++) { const p = randUnit(V()).multiplyScalar(rand(260, 900)); p.y *= 0.4; p.z += 300; const e = addEnt('sat', p, { team: 0, mesh: detailShip(buildSatellite(), 'sat'), r: 7, hp: 1e9, fighter: false, solid: true, def: { name: 'Relais-Satellit' } }); e.mesh.rotation.set(rand(6), rand(6), rand(6)); e.spin = rand(0.05, 0.2); }
   for (let i = 0; i < (m.convoy || 0); i++) addEnt('transport', V((i - 1) * 90, -30 - (i % 2) * 25, 160 - Math.abs(i - 1) * 70), { team: 0, speed: 16, hp: 900, maxHp: 900, r: 26, fighter: false, def: { name: 'Frachter' } });
   ui.showGame(m, m.endless ? 0 : m.phases.length); G.mode = 'play'; setIntensity(0.5); nextPhase();
 }
