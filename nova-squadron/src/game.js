@@ -229,7 +229,8 @@ function detailShip(g, id) {
 }
 if (save.set.quality !== 'low') for (const id of Object.keys(DETAIL)) loadModel(id, (m) => {
   const geo = m.geometry.clone(), [rx, ry] = DETAIL[id]; geo.applyMatrix4(m.matrixWorld); if (rx) geo.rotateX(rx * Math.PI / 2); if (ry) geo.rotateY(ry * Math.PI / 2); geo.center(); geo.computeBoundingBox(); const s = geo.boundingBox.getSize(new THREE.Vector3());
-  m.material.envMapIntensity = 0.9; detailModels[id] = { geo, mat: m.material, max: Math.max(s.x, s.y, s.z) };
+  const mt = m.material; mt.envMapIntensity = 1; mt.metalness = Math.min(mt.metalness, 0.45); if (mt.map) { mt.emissiveMap = mt.map; mt.emissive.setScalar(['pfeil', 'wespe', 'bastion', 'transport', 'station', 'sat'].includes(id) ? 0.1 : 0.3); }   // dunkle Gegnerrümpfe bleiben vor dem Sternenhimmel erkennbar
+  detailModels[id] = { geo, mat: mt, max: Math.max(s.x, s.y, s.z) };
   if (P.inner && P.def?.id === id) detailShip(P.inner, id); for (const ch of showcase.children) if (save.ship === id) detailShip(ch, id);
 });
 function addRock(p, r, gen = 0) {
