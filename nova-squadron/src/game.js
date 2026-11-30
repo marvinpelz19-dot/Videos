@@ -4,6 +4,7 @@ import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.j
 import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { WEAPONS, UPGRADES, SHIPS, ENEMIES, ENVS, MISSIONS, ENDLESS, wavePhase, RUN_UPS, BOSS_UPS } from './data.js';
 import { MATS, ROCK_MATS, buildPlayerShip, buildEnemy, buildCapital, buildAsteroidGeos, buildStation, buildSatellite } from './ships.js';
 import { Blast } from './blast.js';
@@ -212,8 +213,26 @@ function addAlly() {
   const i = G.ents.filter((e) => e.kind === 'ally').length, e = addEnt('ally', t1.set((i % 2 ? 1 : -1) * (22 + i * 9), 4, -18 - i * 8).applyQuaternion(P.quat).add(P.pos), { team: 0, mesh: buildPlayerShip(i % 3 === 2 ? 'wespe' : 'pfeil', true), speed: 76, turn: 1.7, r: 5, fighter: true, slot: i, hp: 1e9 });
   e.breakDist = 70; fx.flash(e.pos, 40, [0.6, 1.2, 3], 0.5); return e;
 }
+// Detailmodelle (GLB): werden nach dem Start nachgeladen; bis dahin und bei Fehlern gelten die eingebauten Formen
+const MODEL_NAMES = { rock: ['rock1', 'rock2', 'rock3'] }, rockModels = [];
+const modelUrl = (n) => globalThis.NOVA_MODELS?.[n] || `./assets/models/${n}.glb`;
+function loadModel(n, done) { new GLTFLoader().load(modelUrl(n), (g) => { let m = null; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh && !m) m = o; }); if (m) done(m); }, undefined, () => {}); }
+if (save.set.quality !== 'low') for (const n of MODEL_NAMES.rock) loadModel(n, (m) => { const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); geo.center(); geo.computeBoundingSphere(); const k = 1.12 / geo.boundingSphere.radius; geo.scale(k, k, k); geo.computeBoundingSphere(); m.material.envMapIntensity = 0.6; rockModels.push({ geo, mat: m.material }); });
+// Spielerschiff: das Detailmodell ersetzt den Rumpf, Triebwerksglühen, Kanonen- und Düsenpunkte des eingebauten Modells bleiben
+const shipModels = {};
+function detailShip(g, id) {
+  const m = shipModels[id]; if (!m || !g || g.userData.detailed) return g; g.userData.detailed = true;
+  const ob = new THREE.Box3().setFromObject(g), os = ob.getSize(new THREE.Vector3()), oc = ob.getCenter(new THREE.Vector3());
+  for (const ch of g.children) if (ch.isMesh && ch.material !== MATS.engine) ch.visible = false;
+  const d = new THREE.Mesh(m.geo, m.mat); d.scale.setScalar(os.z / m.len); d.position.set(0, oc.y, oc.z); g.add(d); return g;
+}
+if (save.set.quality !== 'low') loadModel('pfeil', (m) => {
+  const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); geo.rotateY(Math.PI / 2); geo.center(); geo.computeBoundingBox(); const s = geo.boundingBox.getSize(new THREE.Vector3());
+  m.material.envMapIntensity = 0.9; shipModels.pfeil = { geo, mat: m.material, len: s.z };
+  if (P.inner && P.def?.id === 'pfeil') detailShip(P.inner, 'pfeil'); for (const ch of showcase.children) if (save.ship === 'pfeil') detailShip(ch, 'pfeil');
+});
 function addRock(p, r, gen = 0) {
-  const i = (Math.random() * 1000) | 0, mesh = new THREE.Mesh(rockGeos[i % rockGeos.length], ROCK_MATS[i % 3]); mesh.scale.setScalar(r); mesh.rotation.set(rand(6), rand(6), rand(6));
+  const i = (Math.random() * 1000) | 0, rm = rockModels.length ? rockModels[i % rockModels.length] : null, mesh = new THREE.Mesh(rm ? rm.geo : rockGeos[i % rockGeos.length], rm ? rm.mat : ROCK_MATS[i % 3]); mesh.scale.setScalar(r); mesh.rotation.set(rand(6), rand(6), rand(6));
   const e = addEnt('rock', p, { team: 2, mesh, r: r * 0.9, hp: r * 4, maxHp: r * 4, def: { credit: 8, score: 20, name: 'Asteroid' }, fighter: false, gen }); e.spinAx = randUnit(V()); e.spin = rand(0.03, 0.22) * (1 + gen); randUnit(e.vel).multiplyScalar(rand(3, 15)); e.vel.y *= 0.3; return e;
 }
 function clearWorld() {
@@ -226,7 +245,7 @@ function startMission(m) {
   G.stats = { kills: 0, score: 0, credits: 0, respawns: 0, time: 0, wave: 0, convoy: 1, miles: 0 }; G.wave = null; P.stun = 0;
   const env = ENVS[m.env]; buildEnv(env);
   P.def = SHIPS.find((s) => s.id === save.ship) || SHIPS[0];
-  P.mesh = new THREE.Group(); P.inner = buildPlayerShip(P.def.id); P.mesh.add(P.inner); world.add(P.mesh);
+  P.mesh = new THREE.Group(); P.inner = detailShip(buildPlayerShip(P.def.id), P.def.id); P.mesh.add(P.inner); world.add(P.mesh);
   P.pos.set(0, 0, 0); P.yaw = P.pitch = 0;   recalcShield(true); P.invuln = 2; P.nova = 40; P.rollT = 0; P.weapon = Math.min(P.weapon, 4);
   if (!weaponOpen(P.weapon) || m.tutorial || m.waves) P.weapon = 0;
   if (!weaponOpen(P.weapon)) P.weapon = Math.max(0, WEAPONS.findIndex((w, i) => weaponOpen(i)));
@@ -716,7 +735,7 @@ function frame(now) {
 }
 
 const showcase = new THREE.Group(); scene.add(showcase);
-function setShowcase(id) { showcase.clear(); if (id) showcase.add(buildPlayerShip(id)); }
+function setShowcase(id) { showcase.clear(); if (id) showcase.add(detailShip(buildPlayerShip(id), id)); }
 
 // ---------- Oberfläche ----------
 const ui = createUI({
