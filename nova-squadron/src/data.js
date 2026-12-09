@@ -89,6 +89,7 @@ export const COMICS = {
     { img: 'n_m1_mid', cap: 'Die Händler wehren sich mit allem, was die Auslage hergibt.', fx: 'KLATSCH!', lines: [['Fischhändlerin', 'Die Surimi und die Lachspastete sind von heute Morgen! Die halten schon noch was aus!']] },
     { img: 'c_m1_2', cap: 'Hinter dem Schwarm: die Korvette Vollstrecker.', lines: [['Marc Heistermann', 'Sechs Geschütze? Gut. Dann weiß ich, wohin ich zielen muss.'], ['Mini', 'Ich wüsste gern, wohin ich mich ducken muss.']] },
   ], post: [
+    { img: 'f_nick1', cap: 'Die letzte Heuschrecke saß schon an Marcs Heck. Bis Nick kam.', fx: 'ZACK!', lines: [['Nick', 'Die hing an dir dran, Papa. Gern geschehen.'], ['Marc Heistermann', 'Ich hatte sie im Blick.'], ['Charlie', 'Wuff.'], ['Nick', 'Charlie sagt, hattest du nicht.']] },
     { img: 'x_m1_post', cap: 'Rüttenscheid ist frei. Das Frittenwerk hat wieder geöffnet.', lines: [['Händler', 'Geht aufs Haus, Kommandant. Doppelte Pommes, Currywurst, ohne Zwiebeln.'], ['Charlie', 'Wuff! Wuff!'], ['Marc Heistermann', 'Die Currywurst ist für mich, Charlie. Für dich habe ich Käseleckerlis dabei.'], ['Charlie', 'WUFF!']] },
   ] },
   m2: { title: 'Kapitel 3 · Zeche Zollverein', pre: [
@@ -115,6 +116,7 @@ export const COMICS = {
   ] },
   m4: { title: 'Kapitel 6 · Kreuzer Rendite', pre: [
     { img: 'c_m5_1', cap: 'Werft Borbeck. Hier liegt, was jede Besetzung deckt: der Kreuzer Rendite.', lines: [['Astrid', 'Vierhundert Meter Stahl, Marc. Heute ohne Eskorte.']] },
+    { img: 'f_paula2', cap: 'Paula hat die ganze Nacht über den Plänen der Rendite gesessen.', lines: [['Paula', 'Hier. Am Heck gibt es einen toten Winkel. Da kommt ihr rein.'], ['Marc Heistermann', 'Woher weißt du das?'], ['Paula', 'Ich habe die Bauanleitung gelesen. Macht sonst ja keiner.'], ['Charlie', 'Wuff.'], ['Jan', 'Charlie hat mitgelesen. Kaffee, Paula?']] },
     { img: 'x_m5_mid', cap: 'Einsatzbesprechung. Die ganze Staffel ist da.', lines: [['Marc Heistermann', 'Erst die Türme. Dann die Schildkuppeln. Dann der Tresorkern am Heck.'], ['Nick', 'Papa, ist das ein Dentalstick?'], ['Marc Heistermann', 'Der Zeigestock steckt in der Baustelle fest. Und Charlie: nein. Erst nach dem Einsatz.'], ['Marina', 'Ob ein Dentalstick ein Zeigestock ist? Es kommt darauf an.']] },
     { img: 'c_m5_2', cap: 'Tiefflug über den Rücken der Rendite.', lines: [['Marc Heistermann', 'Auch die größte Rendite hat ein Heck.']] },
   ], post: [
@@ -127,6 +129,7 @@ export const COMICS = {
     { img: 'x_m6_mid', cap: 'Im Cockpit.', lines: [['Mini', 'Drei Liquidatoren, eine Korvette, zwei Goldtransporter. Und meine Hecktür klemmt immer noch.'], ['Marc Heistermann', 'Dann steigen wir halt vorne aus.'], ['Mini', 'Und Charlie döst. Im Anflug auf drei Liquidatoren. Ich will seine Nerven.']] },
   ], post: [
     { img: 'n_m6_post', cap: 'Die Elite. Ordentlich verschnürt.', lines: [['Mini', 'Drei Stück, frisch abgewickelt. Mit Schleife.'], ['Liquidator', 'Das wird ein Nachspiel haben. Schriftlich.'], ['Marina', 'Gern. Frist zwei Wochen, dreifache Ausfertigung.']] },
+    { img: 'f_nick2', cap: 'Zurück im Hangar.', fx: 'KLATSCH!', lines: [['Nick', 'Drei Liquidatoren. Zwei für dich, einer für mich. Fair geteilt.'], ['Marc Heistermann', 'Den dritten habe ich dir gelassen.'], ['Nick', 'Natürlich, Papa.'], ['Charlie', 'Wuff! Wuff!'], ['Marc Heistermann', 'Charlie zählt sich mit. Dann eben einer für jeden.']] },
   ] },
   m6: { title: 'Kapitel 8 · Flaggschiff Monopol', pre: [
     { img: 'f_marina', cap: 'Im Hangar, kurz vor dem letzten Start.', lines: [['Marina', 'Pass gut auf Papa auf, Charlie. Du bist der Vernünftigere von euch beiden.'], ['Charlie', 'Wuff.'], ['Marc Heistermann', 'Das habe ich gehört.'], ['Marina', 'Das war Absicht.']] },
