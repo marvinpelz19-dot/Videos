@@ -7,6 +7,7 @@ import { ShaderPass } from '../vendor/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from '../vendor/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/addons/libs/meshopt_decoder.module.js';
+import { KTX2Loader } from '../vendor/addons/loaders/KTX2Loader.js';
 import { WEAPONS, UPGRADES, SHIPS, ENEMIES, ENVS, MISSIONS, ENDLESS, wavePhase, RUN_UPS, BOSS_UPS } from './data.js';
 import { MATS, ROCK_MATS, buildPlayerShip, buildEnemy, buildCapital, buildAsteroidGeos, buildStation, buildSatellite } from './ships.js';
 import { Blast } from './blast.js';
@@ -221,7 +222,10 @@ function addAlly() {
 // Detailmodelle (GLB): werden nach dem Start nachgeladen; bis dahin und bei Fehlern gelten die eingebauten Formen
 const MODEL_NAMES = { rock: ['rock1', 'rock2', 'rock3'] }, rockModels = [];
 const modelUrl = (n) => globalThis.NOVA_MODELS?.[n] || `./assets/models/${n}.glb`;
-function loadModel(n, done) { new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(modelUrl(n), (g) => { let m = null; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh && !m) m = o; }); if (m) done(m); }, undefined, () => {}); }
+// Texturen der Modelle liegen als KTX2 vor und bleiben im Grafikspeicher komprimiert; der Entpacker kommt aus vendor oder (Einzeldatei) aus NOVA_BASIS
+const basisMgr = new THREE.LoadingManager(); basisMgr.setURLModifier((u) => globalThis.NOVA_BASIS?.[u.split('/').pop()] || u);
+const ktx2 = new KTX2Loader(basisMgr).setTranscoderPath('./vendor/addons/libs/basis/').detectSupport(renderer);
+function loadModel(n, done) { new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2).load(modelUrl(n), (g) => { let m = null; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh && !m) m = o; }); if (m) done(m); }, undefined, () => {}); }
 if (save.set.quality !== 'low') for (const n of MODEL_NAMES.rock) loadModel(n, (m) => { const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); geo.center(); geo.computeBoundingSphere(); const k = 1.12 / geo.boundingSphere.radius; geo.scale(k, k, k); geo.computeBoundingSphere(); m.material.envMapIntensity = 0.6; const rm = { geo, mat: m.material, lo: null }; rockModels.push(rm); loadModel(n + '_lo', (l) => { const g = l.geometry.clone(); g.applyMatrix4(l.matrixWorld); g.center(); g.computeBoundingSphere(); const kk = 1.12 / g.boundingSphere.radius; g.scale(kk, kk, kk); g.computeBoundingSphere(); rm.lo = g; }); });
 // Detailmodelle für Schiffe und Stationen: das Modell ersetzt den Rumpf; leuchtende Teile (Triebwerke, Augen), Kanonen- und Düsenpunkte des eingebauten Modells bleiben
 const DETAIL = { pfeil: [0, 1], wespe: [0, 1], bastion: [0, 1], drone: [0, 1], drone2: [0, 1], drone3: [0, 1], inter: [0, 1], inter2: [0, 1], bomber: [0, 1], ace: [0, 1], kami: [0, 0], hauler: [0, 1], corvette: [0, 1], jammer: [0, 1], transport: [0, 1], buoy: [0, 0], sat: [0, 0], station: [0, 0] };   // [Drehung um X, Vierteldrehungen um Y]
