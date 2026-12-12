@@ -3,13 +3,14 @@ import * as THREE from '../vendor/three.module.min.js';
 import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from '../vendor/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from '../vendor/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/addons/libs/meshopt_decoder.module.js';
 import { WEAPONS, UPGRADES, SHIPS, ENEMIES, ENVS, MISSIONS, ENDLESS, wavePhase, RUN_UPS, BOSS_UPS } from './data.js';
 import { MATS, ROCK_MATS, buildPlayerShip, buildEnemy, buildCapital, buildAsteroidGeos, buildStation, buildSatellite } from './ships.js';
 import { Blast } from './blast.js';
-import { FX, BoltMesh, MissileMesh } from './fx.js';
+import { FX, BoltMesh, MissileMesh, PlumeMesh } from './fx.js';
 import { sfx, initAudio, startMusic, setIntensity, setScene, musicInfo, audioState, applyAudioState, suspendAudio } from './audio.js';
 import { createUI } from './ui.js';
 
@@ -49,12 +50,15 @@ const sun = new THREE.DirectionalLight(0xffffff, 3.2); scene.add(sun);
 const fill = new THREE.DirectionalLight(0xbfd4ff, 0.9); scene.add(fill);
 const rim = new THREE.DirectionalLight(0x9fc4ff, 2.4); scene.add(rim);    // Konturlicht von vorn oben: zeichnet die Silhouetten nach
 const pmrem = new THREE.PMREMGenerator(renderer), envCache = {};   // Aufhelllicht von der Kamera her
-let composer = null, bloom = null;
+let composer = null, bloom = null, heat = null;
+const HeatShader = { uniforms: { tDiffuse: { value: null }, c: { value: new THREE.Vector2(0.5, 0.5) }, k: { value: 0 }, time: { value: 0 }, asp: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform vec2 c; uniform float k,time,asp; varying vec2 vUv; void main(){ vec2 d=(vUv-c)*vec2(asp,1.25); float m=smoothstep(0.15,0.0,length(d))*k; vec2 o=vec2(sin(vUv.y*150.0+time*31.0)+sin(vUv.y*67.0-time*23.0), cos(vUv.x*130.0+time*27.0))*0.0015*m; gl_FragColor=texture2D(tDiffuse,vUv+o); }' };
 function setupQuality() {
   const q = save.set.quality;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1));
-  if (q === 'low') { composer = null; } else {
-    composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+  if (q === 'low') { composer = null; heat = null; } else {
+    composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); heat = new ShaderPass(HeatShader); heat.enabled = false; composer.addPass(heat);
     bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.5, 0.5, 0.92); composer.addPass(bloom); composer.addPass(new OutputPass());
   }
   resize();
@@ -80,7 +84,7 @@ skyMat.color.setRGB(0.62, 0.62, 0.62);
 const sky = new THREE.Mesh(new THREE.SphereGeometry(8000, 48, 24), skyMat); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 const far = new THREE.Group(); scene.add(far);       // Planet, Sonne: folgen der Kamera (unendlich weit weg)
 const world = new THREE.Group(); scene.add(world);   // alles, was pro Mission neu entsteht
-const fx = new FX(scene, save.set.quality), boltMesh = new BoltMesh(scene), missileMesh = new MissileMesh(scene), blast = new Blast(scene, save.set.quality);
+const fx = new FX(scene, save.set.quality), boltMesh = new BoltMesh(scene), missileMesh = new MissileMesh(scene), blast = new Blast(scene, save.set.quality, globalThis.NOVA_ASSETS?.fx_atlas || './assets/fx_atlas.jpg'), plume = new PlumeMesh(scene);
 // Explosion: Blitz, Druckring, wenige heiße Funken, dazu Feuerball, Feuerring, Rauch und Trümmer aus blast.js
 function explode(pos, size = 1, tint = [1, 0.55, 0.2], inherit, o = {}) {
   fx.flash(pos, 13 * size + 9, [1.7, 1.4, 1.0], 0.14 + size * 0.02); if (o.ring) fx.ring(pos, 30 * size, tint, 0.5 + size * 0.08);
@@ -218,7 +222,7 @@ function addAlly() {
 const MODEL_NAMES = { rock: ['rock1', 'rock2', 'rock3'] }, rockModels = [];
 const modelUrl = (n) => globalThis.NOVA_MODELS?.[n] || `./assets/models/${n}.glb`;
 function loadModel(n, done) { new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(modelUrl(n), (g) => { let m = null; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh && !m) m = o; }); if (m) done(m); }, undefined, () => {}); }
-if (save.set.quality !== 'low') for (const n of MODEL_NAMES.rock) loadModel(n, (m) => { const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); geo.center(); geo.computeBoundingSphere(); const k = 1.12 / geo.boundingSphere.radius; geo.scale(k, k, k); geo.computeBoundingSphere(); m.material.envMapIntensity = 0.6; rockModels.push({ geo, mat: m.material }); });
+if (save.set.quality !== 'low') for (const n of MODEL_NAMES.rock) loadModel(n, (m) => { const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); geo.center(); geo.computeBoundingSphere(); const k = 1.12 / geo.boundingSphere.radius; geo.scale(k, k, k); geo.computeBoundingSphere(); m.material.envMapIntensity = 0.6; const rm = { geo, mat: m.material, lo: null }; rockModels.push(rm); loadModel(n + '_lo', (l) => { const g = l.geometry.clone(); g.applyMatrix4(l.matrixWorld); g.center(); g.computeBoundingSphere(); const kk = 1.12 / g.boundingSphere.radius; g.scale(kk, kk, kk); g.computeBoundingSphere(); rm.lo = g; }); });
 // Detailmodelle für Schiffe und Stationen: das Modell ersetzt den Rumpf; leuchtende Teile (Triebwerke, Augen), Kanonen- und Düsenpunkte des eingebauten Modells bleiben
 const DETAIL = { pfeil: [0, 1], wespe: [0, 1], bastion: [0, 1], drone: [0, 1], drone2: [0, 1], drone3: [0, 1], inter: [0, 1], inter2: [0, 1], bomber: [0, 1], ace: [0, 1], kami: [0, 0], hauler: [0, 1], corvette: [0, 1], jammer: [0, 1], transport: [0, 1], buoy: [0, 0], sat: [0, 0], station: [0, 0] };   // [Drehung um X, Vierteldrehungen um Y]
 const detailModels = {};
@@ -226,17 +230,25 @@ function detailShip(g, id) {
   const m = detailModels[id]; if (!m || !g || g.userData.detailed) return g; g.userData.detailed = true;
   const ob = new THREE.Box3().setFromObject(g), os = ob.getSize(new THREE.Vector3()), oc = ob.getCenter(new THREE.Vector3());
   for (const ch of g.children) if (ch.isMesh && !ch.material.isMeshBasicMaterial) ch.visible = false;
-  const d = new THREE.Mesh(m.geo, m.mat); d.scale.setScalar(Math.max(os.x, os.y, os.z) / m.max); d.position.copy(oc); g.add(d); return g;
+  const d = new THREE.Mesh(m.geo, m.mat); d.scale.setScalar(Math.max(os.x, os.y, os.z) / m.max); d.position.copy(oc); g.add(d); g.userData.lod = d; d.userData.m = m; return g;
 }
+const orient = (m, id) => { const geo = m.geometry.clone(), [rx, ry] = DETAIL[id]; geo.applyMatrix4(m.matrixWorld); if (rx) geo.rotateX(rx * Math.PI / 2); if (ry) geo.rotateY(ry * Math.PI / 2); geo.center(); geo.computeBoundingBox(); return geo; };
 if (save.set.quality !== 'low') for (const id of Object.keys(DETAIL)) loadModel(id, (m) => {
-  const geo = m.geometry.clone(), [rx, ry] = DETAIL[id]; geo.applyMatrix4(m.matrixWorld); if (rx) geo.rotateX(rx * Math.PI / 2); if (ry) geo.rotateY(ry * Math.PI / 2); geo.center(); geo.computeBoundingBox(); const s = geo.boundingBox.getSize(new THREE.Vector3());
+  const geo = orient(m, id), s = geo.boundingBox.getSize(new THREE.Vector3());
   const mt = m.material; mt.envMapIntensity = 1; mt.metalness = Math.min(mt.metalness, 0.45); if (mt.map) { mt.emissiveMap = mt.map; mt.emissive.setScalar(['pfeil', 'wespe', 'bastion', 'transport', 'station', 'sat'].includes(id) ? 0.1 : 0.3); }   // dunkle Gegnerrümpfe bleiben vor dem Sternenhimmel erkennbar
-  detailModels[id] = { geo, mat: mt, max: Math.max(s.x, s.y, s.z) };
+  detailModels[id] = { geo, mat: mt, max: Math.max(s.x, s.y, s.z), lo: null }; loadModel(id + '_lo', (l) => { detailModels[id].lo = orient(l, id); });   // vereinfachte Fassung für die Ferne
   if (P.inner && P.def?.id === id) detailShip(P.inner, id); for (const ch of showcase.children) if (save.ship === id) detailShip(ch, id);
 });
 function addRock(p, r, gen = 0) {
-  const i = (Math.random() * 1000) | 0, rm = rockModels.length ? rockModels[i % rockModels.length] : null, mesh = new THREE.Mesh(rm ? rm.geo : rockGeos[i % rockGeos.length], rm ? rm.mat : ROCK_MATS[i % 3]); mesh.scale.setScalar(r); mesh.rotation.set(rand(6), rand(6), rand(6));
+  const i = (Math.random() * 1000) | 0, rm = rockModels.length ? rockModels[i % rockModels.length] : null, mesh = new THREE.Mesh(rm ? rm.geo : rockGeos[i % rockGeos.length], rm ? rm.mat : ROCK_MATS[i % 3]); mesh.scale.setScalar(r); mesh.rotation.set(rand(6), rand(6), rand(6)); if (rm) mesh.userData.rm = rm;
   const e = addEnt('rock', p, { team: 2, mesh, r: r * 0.9, hp: r * 4, maxHp: r * 4, def: { credit: 8, score: 20, name: 'Asteroid' }, fighter: false, gen }); e.spinAx = randUnit(V()); e.spin = rand(0.03, 0.22) * (1 + gen); randUnit(e.vel).multiplyScalar(rand(3, 15)); e.vel.y *= 0.3; return e;
+}
+// Ab etwa 30 Bildpunkten Größe reicht das vereinfachte Modell; Jäger bekommen einen Triebwerksstrahl
+function lodAndPlume(e) {
+  const ud = e.mesh.userData, far = e.pos.distanceToSquared(camera.position) > (e.r * 45) ** 2;
+  if (ud.lod) { const m = ud.lod.userData.m, g = far && m.lo ? m.lo : m.geo; if (ud.lod.geometry !== g) ud.lod.geometry = g; }
+  else if (ud.rm) { const g = far && ud.rm.lo ? ud.rm.lo : ud.rm.geo; if (e.mesh.geometry !== g) e.mesh.geometry = g; }
+  if (e.fighter && !far) { t3.copy(e.dir).multiplyScalar(-e.r * 0.8).add(e.pos); const f = e.team === 1; plume.add(t3, e.mesh.quaternion, e.r * 0.13, e.r * (1 + e.speed * 0.014), f ? 2.2 : 0.3, f ? 0.6 : 0.8, f ? 0.25 : 2.2); }
 }
 function clearWorld() {
   G.wave = null; waveRing.visible = waveShell.visible = false; for (const e of G.ents) world.remove(e.mesh); G.ents.length = 0; G.bolts.length = 0; world.clear(); G.cap = null; beam.visible = bossBeam.visible = false; sfx.beam(false);
@@ -624,7 +636,7 @@ function updatePlayer(dt) {
   P.mesh.visible = P.invuln <= 0 || Math.sin(G.t * 40) > -0.3;
   if ((P.regenT -= dt) < 0 && P.shield < P.maxShield) P.shield = Math.min(P.maxShield, P.shield + (14 + 5 * up('shield')) * dt);
   P.nova = Math.min(100, P.nova + (2.2 + up('nova') * 0.9) * (1 + (G.run?.up.super || 0)) * dt);
-  for (const en of P.inner.userData.engines) { t2.set(en[0], en[1], en[2]).applyQuaternion(P.mesh.quaternion).add(P.pos); const k = 1 + P.boost * 1.6; fx.p(t2.x, t2.y, t2.z, P.vel.x * 0.3 + rand(-2, 2), P.vel.y * 0.3 + rand(-2, 2), P.vel.z * 0.3 + rand(-2, 2), 0.2 * k, 1.5 * k, 0.12, 0.42 + P.boost * 0.4, 1.0); }
+  for (const en of P.inner.userData.engines) { t2.set(en[0], en[1], en[2]).applyQuaternion(P.mesh.quaternion).add(P.pos); const k = 1 + P.boost * 1.6; if (P.mesh.visible) plume.add(t2, P.mesh.quaternion, 0.5, 4 + P.boost * 12 - P.brake * 2.5 + rand(0, 0.6), 0.1, 0.26, 0.7); fx.p(t2.x, t2.y, t2.z, P.vel.x * 0.3 + rand(-2, 2), P.vel.y * 0.3 + rand(-2, 2), P.vel.z * 0.3 + rand(-2, 2), 0.2 * k, 1.5 * k, 0.12, 0.42 + P.boost * 0.4, 1.0); }
   if (G.cap && !G.cap.dead && P.hullCd <= 0) for (const h of G.cap.hull) if (P.pos.distanceToSquared(h.c) < (h.r + P.r) ** 2) { bounce(h.c, h.r); break; }
   // Zielerfassung
   let best = null, bs = 1e9;
@@ -707,7 +719,7 @@ function frame(now) {
     dt *= save.set.pace;   // Spieltempo aus den Einstellungen
     G.t += dt; G.stats.time += dt;
     updatePlayer(dt);
-    for (const e of G.ents) { if (!e.alive) continue; if (e.fighter) updateFighter(e, dt); else updateStatic(e, dt); if (e.flashT > 0) e.flashT -= dt; }
+    for (const e of G.ents) { if (!e.alive) continue; if (e.fighter) updateFighter(e, dt); else updateStatic(e, dt); if (e.flashT > 0) e.flashT -= dt; lodAndPlume(e); }
     updateCapital(dt); updateBolts(dt);
     for (let i = G.ents.length - 1; i >= 0; i--) if (!G.ents[i].alive) G.ents.splice(i, 1);
     if ((G.comboT -= dt) < 0) G.combo = 0;
@@ -722,6 +734,7 @@ function frame(now) {
     const threat = G.ents.some((e) => e.team === 1 && e.alive); G.intensity += ((threat ? 1 : 0.4) - G.intensity) * dt; setIntensity(G.intensity * (G.cap && !G.cap.dead ? 1.25 : G.ents.some((e) => e.def.big && e.alive) ? 1.1 : 0.85));
     updateWave(dt); if (G.hitT > 0) G.hitT -= dt;
     updateCamera(dt); fx.update(dt, camera); blast.update(dt); boltMesh.draw(G.bolts); missileMesh.draw(G.bolts);
+    plume.flush(G.t); if (heat) { const on = !G.closeup && P.mesh.visible; heat.enabled = on; if (on) { const u = heat.uniforms; t1.copy(P.pos).addScaledVector(P.fwd, -9).project(camera); u.c.value.set(t1.x * 0.5 + 0.5, t1.y * 0.5 + 0.5); u.k.value = 0.5 + P.boost * 1.2 - P.brake * 0.3; u.time.value = G.t; u.asp.value = camera.aspect; } }
     if ((hudT -= dt) < 0) { hudT = 0.06; sfx.engine(1 + P.boost - P.brake * 0.7 + (P.man ? 0.6 : 0)); ui.hud({ P, G, remaining: remaining(), outside: G.outside }); }
   } else if (G.mode !== 'pause' && G.mode !== 'choice') {
     // Hangar und Titel: langsamer Kameraschwenk durch den Himmel
@@ -732,6 +745,7 @@ function frame(now) {
       camera.getWorldDirection(t1); fill.position.copy(t1).multiplyScalar(-1).addScaledVector(UP, 0.6); rim.position.copy(t1).addScaledVector(UP, 0.9);
     }
     fx.update(dt, camera); blast.update(dt); boltMesh.draw(G.bolts); missileMesh.draw(G.bolts);
+    if (G.mode !== 'pause') { plume.flush(G.t); if (heat) heat.enabled = false; }
   }
   drawMarks();
   if (composer) composer.render(); else renderer.render(scene, camera);
@@ -766,4 +780,4 @@ function toggleFullscreen() {   // Vollbild: klappt in Chrome, Edge, Firefox und
 function toHangar() { clearWorld(); G.mode = 'hangar'; G.mission = null; G.run = null; setScene('music_hangar'); ui.hideChoice(); setIntensity(0.1); buildEnv(ENVS[['kerasis', 'belt', 'deep'][doneCount() % 3]]); ui.showHangar(); }
 window.claude?.hot?.snapshot?.(() => ({}));
 setupQuality(); buildEnv(ENVS.kerasis); ui.showTitle(); requestAnimationFrame(frame);
-if (new URLSearchParams(location.search).has('debug')) window.__nova = { spawn: (kinds) => kinds.forEach((k) => spawnGroup([k, 1], true)), musicInfo, G, P, save, startMission, MISSIONS, ENDLESS, kill, nextPhase, finishMission, input, toHangar };
+if (new URLSearchParams(location.search).has('debug')) window.__nova = { camera, rockModels, detailModels, blast, plume, getHeat: () => heat, spawn: (kinds) => kinds.forEach((k) => spawnGroup([k, 1], true)), musicInfo, G, P, save, startMission, MISSIONS, ENDLESS, kill, nextPhase, finishMission, input, toHangar };

@@ -131,3 +131,20 @@ export class MissileMesh {
     for (const m of [this.mesh, this.flame]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
   }
 }
+
+// Triebwerksstrahlen: ein Kegel je Düse, alle in einem Zeichenaufruf; flackert im Shader
+export class PlumeMesh {
+  constructor(scene, cap = 160) {
+    this.cap = cap; this.n = 0;
+    const geo = new THREE.CylinderGeometry(1, 0.1, 1, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.5);
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      vertexShader: 'varying vec2 vUv; varying vec3 vC; varying float vF; void main(){ vUv=uv; vC=instanceColor; mat4 mm=modelMatrix*instanceMatrix; vec4 wp=mm*vec4(position,1.0); vF=abs(dot(normalize(mat3(mm)*normal), normalize(cameraPosition-wp.xyz))); gl_Position=projectionMatrix*viewMatrix*wp; }',
+      fragmentShader: 'uniform float time; varying vec2 vUv; varying vec3 vC; varying float vF; void main(){ float t=1.0-vUv.y; float fl=0.78+0.22*sin(t*24.0-time*40.0+vC.b*19.0); float a=pow(1.0-t,1.7)*(0.3+0.7*vF)*fl; vec3 c=mix(vC, vC+vec3(0.5), pow(1.0-t,5.0)); gl_FragColor=vec4(c*a,a); }',
+    });
+    this.mesh = new THREE.InstancedMesh(geo, this.mat, cap); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 3;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.setColorAt(0, _c.setRGB(1, 1, 1)); scene.add(this.mesh);
+  }
+  add(pos, quat, w, len, r, g, b) { if (this.n >= this.cap) return; _s.set(w, w, len); _m.compose(pos, quat, _s); this.mesh.setMatrixAt(this.n, _m); this.mesh.setColorAt(this.n, _c.setRGB(r, g, b)); this.n++; }
+  flush(time) { const m = this.mesh; m.count = this.n; this.n = 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; this.mat.uniforms.time.value = time; }
+}

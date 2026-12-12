@@ -5,7 +5,7 @@ const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vect
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export class Blast {
-  constructor(scene, quality) {
+  constructor(scene, quality, atlasUrl) {
     const N = this.N = quality === 'low' ? 260 : 720; this.i = 0;
     this.pos = new Float32Array(N * 3); this.a = new Float32Array(N * 4); this.b = new Float32Array(N * 3);
     this.vel = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N).fill(1); this.size0 = new Float32Array(N); this.grow = new Float32Array(N); this.spin = new Float32Array(N);
@@ -35,6 +35,25 @@ export class Blast {
           gl_FragColor=vec4(fire+smoke*sm, sm*0.9); }`,
     });
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; scene.add(this.mesh);
+    // Gezeichnete Feuer- und Rauchwolken (Atlas 2x2, R = Feuer, G = Rauch): sobald geladen, ersetzt ein Texturzugriff das Rauschen
+    if (atlasUrl) new THREE.TextureLoader().load(atlasUrl, (t) => {
+      t.colorSpace = THREE.NoColorSpace; t.anisotropy = 2;
+      this.mesh.material = new THREE.ShaderMaterial({
+        uniforms: { atlas: { value: t } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, vertexShader: mat.vertexShader,
+        fragmentShader: `precision highp float; uniform sampler2D atlas; varying vec2 vUv; varying vec4 vA; varying vec3 vB;
+          void main(){ float age=vA.z; if(age>=1.0) discard; float cell=floor(vA.w*3.999);
+            vec2 uv=(vec2(mod(cell,2.0),floor(cell*0.5))+clamp(vUv+0.5,0.0,1.0))*0.5; vec2 tx=texture2D(atlas,uv).rg; float f=tx.r, s=tx.g;
+            float er=age*0.7; float body=smoothstep(er,er+0.3,f);                                            // Wolke löst sich von den dünnen Stellen her auf
+            float cool=pow(1.0-age,1.7); float heat=vB.x*cool*body*(0.3+1.4*f);
+            vec3 fire=mix(vec3(0.75,0.06,0.0), vec3(1.0,0.42,0.04), smoothstep(0.08,0.45,heat));
+            fire=mix(fire, vec3(1.0,0.86,0.5), smoothstep(0.45,0.95,heat)); fire=mix(fire, vec3(1.0,1.0,0.95), smoothstep(0.95,1.6,heat));
+            fire=mix(fire, fire.bgr, vB.z); fire*=heat*1.9;
+            float sb=smoothstep(age*0.45,age*0.45+0.25,s);
+            float sm=vB.y*sb*smoothstep(0.02,0.3,age)*(1.0-smoothstep(0.5,1.0,age))*(0.45+0.75*s);
+            vec3 smoke=vec3(0.07,0.06,0.055)*(0.4+1.3*s)+vec3(0.5,0.16,0.02)*cool*0.35;
+            gl_FragColor=vec4(fire+smoke*sm, sm*0.9); }`,
+      });
+    });
     for (let i = 0; i < N; i++) this.a[i * 4 + 2] = 1;
     // Trümmer: Bleche, Träger, Brocken
     const D = this.D = quality === 'low' ? 60 : 180; this.di = 0; this.deb = [];
