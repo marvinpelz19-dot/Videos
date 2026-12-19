@@ -1,0 +1,40 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Trade Force QR-Karte</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Chakra+Petch:wght@500;600;700&family=Comic+Neue:ital,wght@1,700&display=swap">
+<style>
+@page { size: A4 portrait; margin: 0; } * { box-sizing: border-box; } html, body { margin: 0; background: #fff; }
+body { font-family: "Chakra Petch", "Liberation Sans", Arial, sans-serif; }
+.sheet { width: 210mm; height: 297mm; position: relative; display: grid; place-items: center; }
+.note { position: absolute; top: 12mm; left: 0; right: 0; text-align: center; font-size: 9pt; color: #555; font-family: "Liberation Sans", Arial, sans-serif; }
+.cut { position: absolute; width: 92mm; height: 150mm; pointer-events: none; } .cut i { position: absolute; background: #000; }
+.cut .h { width: 6mm; height: 0.2mm; } .cut .v { width: 0.2mm; height: 6mm; }
+.card { --navy: #0b1330; --navy2: #16245a; --yellow: #ffd84a; --orange: #ff8a3c; --paper: #f4ead2; --ink: #14131a;
+  width: 92mm; height: 150mm; position: relative; overflow: hidden; color: var(--paper); text-align: center;
+  background: radial-gradient(120% 70% at 50% 0%, #1d2f78 0%, var(--navy2) 38%, var(--navy) 100%); }
+.card::before { content: ""; position: absolute; inset: 3mm; border: 0.45mm solid var(--yellow); border-radius: 1.2mm; pointer-events: none; }
+.card::after { content: ""; position: absolute; inset: 4.6mm; border: 0.2mm solid rgba(255,216,74,0.6); border-radius: 0.6mm; pointer-events: none; }
+.star { position: absolute; color: var(--yellow); font-size: 7pt; line-height: 1; background: var(--navy2); padding: 0 1mm; } .s1 { top: 1.6mm; left: 50%; transform: translateX(-50%); } .s2 { bottom: 1.6mm; left: 50%; transform: translateX(-50%); background: var(--navy); }
+.in { position: absolute; inset: 7mm 8mm 7mm; display: flex; flex-direction: column; align-items: center; }
+.kick { font-size: 5.6pt; letter-spacing: 2.2pt; text-transform: uppercase; color: var(--orange); font-weight: 700; margin-top: 1mm; }
+h1 { margin: 1.4mm 0 0; font-family: "Bangers", Impact, sans-serif; font-weight: 400; font-size: 31pt; line-height: 0.95; letter-spacing: 1pt; color: var(--yellow); text-shadow: 0.5mm 0.5mm 0 #7a2d00, 0 0 3mm rgba(255,138,60,0.5); transform: skewX(-6deg); }
+.sub { margin: 1mm 0 0; font-style: italic; font-family: "Comic Neue", "Liberation Serif", Georgia, serif; font-weight: 700; font-size: 8.4pt; color: var(--paper); letter-spacing: 0.3pt; }
+.art { margin-top: 2.6mm; width: 100%; border: 0.5mm solid var(--yellow); box-shadow: 0.9mm 0.9mm 0 #000a; line-height: 0; } .art img { width: 100%; height: 27.5mm; object-fit: cover; object-position: 50% 30%; display: block; }
+.qr { margin-top: 3.6mm; background: #fff; padding: 5.2mm; border: 0.6mm solid var(--yellow); box-shadow: 1.2mm 1.2mm 0 var(--orange); width: 49mm; height: 49mm; line-height: 0; } .qr img { width: 100%; height: 100%; display: block; }
+.for { margin-top: 3.4mm; font-family: "Comic Neue", "Liberation Serif", Georgia, serif; font-style: italic; font-weight: 700; font-size: 17pt; line-height: 1; color: var(--paper); }
+.orn { margin-top: 1.2mm; width: 40mm; height: 0.2mm; background: var(--yellow); position: relative; } .orn::after { content: "◆"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); font-size: 5pt; color: var(--yellow); background: var(--navy); padding: 0 1.2mm; line-height: 1; }
+.how { margin-top: 2.4mm; font-size: 6.6pt; line-height: 1.38; color: var(--paper); } .how b { color: var(--yellow); }
+.url { margin-top: auto; font-size: 5.6pt; letter-spacing: 1.2pt; color: var(--orange); font-weight: 700; text-transform: lowercase; }
+</style></head><body>
+<section class="sheet"><p class="note">QR-Karte zum Einlegen in die Spielhülle · 92 × 150 mm · in 100 % drucken (nicht „an Seite anpassen“), an den Marken schneiden</p>
+<div class="cut"><i class="h" style="left:-9mm;top:0"></i><i class="h" style="right:-9mm;top:0"></i><i class="h" style="left:-9mm;bottom:0"></i><i class="h" style="right:-9mm;bottom:0"></i><i class="v" style="left:0;top:-9mm"></i><i class="v" style="right:0;top:-9mm"></i><i class="v" style="left:0;bottom:-9mm"></i><i class="v" style="right:0;bottom:-9mm"></i></div>
+<div class="card" id="card"><span class="star s1">✦</span><span class="star s2">✦</span>
+<div class="in">
+<div class="kick">Einsatzbefehl Nummer eins</div>
+<h1>TRADE FORCE</h1>
+<p class="sub">Der Krieg um Essen · Nova Squadron</p>
+<div class="art"><img src="qr-kartenbild.jpg" alt=""></div>
+<div class="qr"><img src="qr-navy.svg" alt="QR-Code"></div>
+<div class="for">Für Marc</div><div class="orn"></div>
+<div class="how"><b>1.</b> Mit der Tablet-Kamera scannen und einmal ganz laden lassen.<br><b>2.</b> iPad: Teilen, „Zum Home-Bildschirm“. Android: „App installieren“.<br><b>3.</b> Symbol antippen und losfliegen. Läuft danach auch ohne Internet.</div>
+<div class="url">trade-force-essen.netlify.app</div>
+</div></div></section>
+</body></html>
