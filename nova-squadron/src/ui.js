@@ -46,7 +46,9 @@ export function createUI(api) {
       <h1>TRADE FORCE</h1>
       <p class="eyebrow">Nova Squadron · Der Krieg um Essen</p></div>
       <p class="lede tlede">${STORY.intro}</p>
-      <button class="playtile" id="b-start" aria-label="Spielen"><i></i><i></i>${ICON.play}<b>Spielen</b></button>`;
+      <button class="playtile" id="b-start" aria-label="Spielen"><i></i><i></i>${ICON.play}<b>Spielen</b></button>
+      <button class="btn ghost tcomic" id="b-tcomic">Gesamtes Comic sofort lesen</button>`;
+    $('b-tcomic').onclick = () => { api.audio(); sfx.click(); showComic(COMICS.intro.pre.concat(MISSIONS.flatMap((m) => COMICS[m.id].pre.concat(COMICS[m.id].post || []))), 'Trade Force · Der gesamte Comic', () => showTitle()); };
     $('b-start').onclick = () => { api.audio(); sfx.click(); home = true; if (save.seenIntro) api.toHangar(); else showIntro(); };
   }
 
@@ -93,7 +95,7 @@ export function createUI(api) {
         <header class="bar"><div class="brand">TRADE FORCE</div><button class="ibtn" id="b-full" aria-label="Vollbild" title="Vollbild">${ICON.full}</button></header>
         <div class="hwrap"><p class="eyebrow">Der Krieg um Essen</p><div class="htiles">
           ${tile('missions', ICON.play, 'Spielen', save.bestWave ? `Wellen-Gefecht · Rekord Welle ${save.bestWave}` : 'Wellen-Gefecht und Story', 'main')}
-          ${tile('comic', ICON.book, 'Comic', `${nOpen} von ${MISSIONS.length + 1} Kapiteln frei`)}
+          ${tile('comic', ICON.book, 'Comic', 'Gesamter Comic sofort lesbar')}
           ${tile('ship', ICON.wing, 'Schiff & Waffen', esc(shipName))}
           ${tile('settings', ICON.gear, 'Einstellungen', 'Grafik, Ton, Tempo')}</div></div>`;
       screen.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { tab = b.dataset.go; home = false; sfx.click(); showHangar(); }));
@@ -107,6 +109,7 @@ export function createUI(api) {
       <main class="pane">${{ missions, comic, ship, settings }[tab]()}</main>`;
     $('b-home').onclick = () => { home = true; sfx.click(); showHangar(); };
     screen.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { const c = chapters()[+b.dataset.k]; if (!c || !c.open) return sfx.deny(); sfx.click(); showComic(c.panels, c.t, () => showHangar()); }));
+    const fullc = $('b-fullcomic'); if (fullc) fullc.onclick = () => { sfx.click(); showComic(COMICS.intro.pre.concat(MISSIONS.flatMap((m) => COMICS[m.id].pre.concat(COMICS[m.id].post || []))), 'Trade Force · Der gesamte Comic', () => showHangar()); };   // ohne Freischaltung, zum direkten Lesen
     const all = $('b-allcomic'); if (all) all.onclick = () => { sfx.click(); showComic(chapters().filter((c) => c.open).flatMap((c) => c.panels), 'Trade Force · Der ganze Comic', () => showHangar()); };
     screen.querySelectorAll('[data-wp]').forEach((b) => (b.onclick = () => { if (api.toggleLoadout(+b.dataset.wp)) sfx.click(); else sfx.deny(); showHangar(); }));
     screen.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; sfx.click(); showHangar(); }));
@@ -144,8 +147,8 @@ export function createUI(api) {
     return [{ t: COMICS.intro.title, open: true, panels: COMICS.intro.pre, full: true }].concat(MISSIONS.map((m, i) => { const c = COMICS[m.id], done = !!save.done[m.id]; return { t: c.title, open: missionOpen(i), panels: c.pre.concat(done ? c.post || [] : []), full: done, n: i + 1 }; }));
   }
   function comic() {
-    const ch = chapters(), pages = ch.filter((c) => c.open).reduce((a, c) => a + c.panels.length, 0);
-    return `<div class="khead"><p>Der Comic wächst mit jedem Einsatz: Wer einen Einsatz schafft, schaltet die Fortsetzung und das nächste Kapitel frei.</p><button class="btn big" id="b-allcomic">Alles lesen · ${pages} Seiten</button></div>
+    const ch = chapters(), pages = ch.filter((c) => c.open).reduce((a, c) => a + c.panels.length, 0), totalPages = COMICS.intro.pre.length + MISSIONS.reduce((a, m) => a + COMICS[m.id].pre.length + (COMICS[m.id].post || []).length, 0);
+    return `<div class="khead"><p>Der Comic wächst mit jedem Einsatz: Wer einen Einsatz schafft, schaltet die Fortsetzung und das nächste Kapitel frei.</p><div class="kbtns"><button class="btn big" id="b-fullcomic">Gesamtes Comic sofort lesen · ${totalPages} Seiten</button><button class="btn ghost" id="b-allcomic">Nur freigeschaltete Kapitel · ${pages} Seiten</button></div></div>
       <div class="kgrid">${ch.map((c, i) => `<button class="kcard${c.open ? '' : ' locked'}" data-k="${i}" ${c.open ? '' : 'disabled'}>${c.open ? `<img src="${asset(c.panels[0].img)}" alt="" loading="lazy">` : '<span class="klock">▣</span>'}<b>${esc(c.t)}</b><small>${c.open ? `${c.panels.length} Seiten · ${c.full ? 'vollständig' : `Fortsetzung nach Einsatz ${c.n}`}` : `Gesperrt · erst Einsatz ${c.n - 1} abschließen`}</small></button>`).join('')}</div>`;
   }
   function ship() {

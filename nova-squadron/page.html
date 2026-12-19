@@ -191,7 +191,8 @@ h1, h2 { font-family: var(--display); margin: 0; text-wrap: balance; }
 .title .title-box { max-width: none; width: 100%; justify-items: center; text-align: center; padding: calc(var(--gt) + 4vh) var(--gr) 0 var(--gl); gap: 8px; }
 .title h1 { font-size: clamp(40px, 11vw, 120px); white-space: nowrap; }
 .tlede { position: absolute; left: 50%; bottom: calc(var(--gb) + 3vh); transform: translateX(-50%); width: min(92%, 640px); margin: 0; text-align: center; }
-.title .playtile { top: 56%; }
+.title .playtile { top: 56%; } @media (max-width: 520px) and (orientation: portrait) { .tlede { display: none; } }
+.tcomic { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); white-space: nowrap; z-index: 3; }
 @media (max-height: 480px) { .tlede { display: none; } .title .playtile { top: 62%; } }
 .title-art { position: absolute; inset: 0; background: url("./assets/keyart.jpg") 68% center / cover no-repeat; animation: drift 30s ease-in-out infinite alternate; }
 .title-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 6, 12, 0.94) 0%, rgba(4, 6, 12, 0.5) 46%, transparent 72%), linear-gradient(0deg, rgba(4, 6, 12, 0.9), transparent 45%); }
@@ -223,6 +224,7 @@ h1, h2 { font-family: var(--display); margin: 0; text-wrap: balance; }
 @media (max-height: 480px) and (orientation: landscape) { .htile { min-height: 120px; padding: 10px; } .hwrap { gap: 8px; } }
 .bar .ibtn + .brand { margin-right: auto; margin-left: 12px; }
 /* Comic-Bibliothek und Bewaffnung */
+.kbtns { display: grid; gap: 8px; justify-items: stretch; }
 .khead { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 1100px; margin: 0 auto 14px; } .khead p { margin: 0; color: var(--dim); max-width: 60ch; font-size: 14px; line-height: 1.4; }
 .kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; max-width: 1100px; margin: 0 auto; }
 .kcard { display: grid; gap: 6px; align-content: start; text-align: left; padding: 0 0 10px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); overflow: hidden; } .kcard img, .kcard .klock { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; } .kcard .klock { display: grid; place-items: center; font-size: 34px; color: var(--dim); background: rgba(255, 255, 255, 0.04); }
