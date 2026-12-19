@@ -55,31 +55,34 @@ export function createUI(api) {
   // Story-Einstieg: drei Karten, danach geht es in den Hangar mit der Flugschule als erstem Einsatz
   // Comic zum Durchklicken: ein Bild nach dem anderen, Sprechblasen ploppen einzeln auf. Tippen, Klick, Leertaste oder Pfeil = weiter.
   const asset = (n) => globalThis.NOVA_ASSETS?.[n] || `./assets/${n}.jpg`;
-  let comicNext = null;
+  let comicNext = null, comicPrev = null;
   function showComic(panels, title, onDone, m) {
     if (!panels || !panels.length) return onDone(); hud.hidden = touch.hidden = true; screen.hidden = false; screen.className = 'screen comic'; api.showcase(null);
     const total = panels.length + (m ? 1 : 0), who = [...new Set(panels.flatMap((p) => p.lines.map((l) => l[0])))]; let i = 0, j = 0;
     const foes = m && m.phases ? [...new Set(m.phases.flatMap((p) => (p.spawn || []).map(([k]) => ({ cruiser: 'Kreuzer Rendite', dread: 'Flaggschiff Monopol', target: 'Übungsziele' }[k] || ENEMIES[k]?.name)).filter(Boolean)))] : [];
     screen.innerHTML = `<div class="cv"><header class="cvh"><h2 class="ctitle">${esc(title)}</h2><button class="btn ghost" id="c-skip">${m ? 'Zum Ziel' : 'Überspringen'}</button></header><div class="cstage" id="c-stage"></div>
-      <footer class="cvf"><div class="cdots" id="c-dots"></div><span class="chint">${api.isTouch ? 'Tippen: weiter' : 'Klick oder Leertaste: weiter'}</span></footer></div>`;
-    const stage = $('c-stage'), finish = () => { comicNext = null; onDone(); };
+      <footer class="cvf"><button class="carrow" id="c-prev" aria-label="Eine Seite zurück" title="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg></button><div class="cmid"><div class="cdots" id="c-dots"></div><span class="chint">${api.isTouch ? 'Pfeil oder Tippen: weiter' : 'Pfeil, Klick oder Leertaste: weiter'}</span></div><button class="carrow" id="c-next" aria-label="Eine Seite weiter" title="Weiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg></button></footer></div>`;
+    const stage = $('c-stage'), finish = () => { comicNext = comicPrev = null; onDone(); };
     const bubbles = (p, upto, pop) => p.lines.slice(0, upto + 1).map((l, k) => `<div class="bubble b${who.indexOf(l[0]) % 2}${k === upto && pop ? ' pop' : ''}"><b>${esc(l[0])}</b>${esc(l[1])}</div>`).join('');
     const draw = (enter) => {
+      const pv = $('c-prev'); if (pv) pv.disabled = i === 0 && j === 0;
       $('c-dots').innerHTML = Array.from({ length: total }, (_, k) => `<i class="${k < i ? 'on' : k === i ? 'cur' : ''}"></i>`).join('');
       if (i >= panels.length) {   // letzte Seite vor dem Einsatz: das Ziel
         stage.innerHTML = `<div class="cpanel cgoal big enter"><span class="burst">Dein Ziel</span><b>${esc(m.aim)}</b><p>${esc(m.why)}</p>${foes.length ? `<p class="foes"><i>Gegner</i> ${foes.map(esc).join(' · ')}</p>` : ''}<div class="row"><button class="btn big" id="c-go">Einsatz starten</button><button class="btn ghost dark" id="c-back">Zurück zum Hangar</button></div></div>`;
         $('c-go').onclick = (e) => { e.stopPropagation(); sfx.click(); finish(); }; $('c-back').onclick = (e) => { e.stopPropagation(); sfx.click(); comicNext = null; api.toHangar(); }; $('c-skip').hidden = true; return;
       }
       const p = panels[i];
-      if (enter) { stage.innerHTML = `<figure class="cpanel big enter t${i % 2}"><img src="${asset(p.img)}" alt=""><figcaption class="ccap">${esc(p.cap)}</figcaption>${p.fx ? `<span class="cfx">${esc(p.fx)}</span>` : ''}<div class="cbubs" id="c-bubs">${bubbles(p, 0, true)}</div></figure>`; const nx = panels[i + 1]; if (nx) new Image().src = asset(nx.img); }
+      if (enter) { stage.innerHTML = `<figure class="cpanel big enter t${i % 2}"><img src="${asset(p.img)}" alt=""><figcaption class="ccap">${esc(p.cap)}</figcaption>${p.fx ? `<span class="cfx">${esc(p.fx)}</span>` : ''}<div class="cbubs" id="c-bubs">${bubbles(p, j, true)}</div></figure>`; const nx = panels[i + 1]; if (nx) new Image().src = asset(nx.img); }
       else $('c-bubs').innerHTML = bubbles(p, j, true);
       const cb = $('c-bubs'); if (cb) cb.scrollTop = cb.scrollHeight;   // neueste Sprechblase immer sichtbar
     };
     comicNext = () => { const p = panels[i]; if (p && j < p.lines.length - 1) { j++; sfx.click(); draw(false); } else if (i < total - 1) { i++; j = 0; sfx.roll(); draw(true); } else if (!m) { sfx.click(); finish(); } };
+    comicPrev = () => { if (i === 0 && j === 0) return; if (j > 0) { j--; sfx.click(); draw(false); } else { i = Math.min(i, panels.length) - 1; j = panels[i].lines.length - 1; sfx.roll(); draw(true); } };
+    $('c-next').onclick = (e) => { e.stopPropagation(); comicNext && comicNext(); }; $('c-prev').onclick = (e) => { e.stopPropagation(); comicPrev && comicPrev(); };
     stage.onclick = () => comicNext && comicNext(); $('c-skip').onclick = () => { sfx.click(); if (m) { i = panels.length; j = 0; draw(true); } else finish(); };
     draw(true);
   }
-  addEventListener('keydown', (e) => { if (comicNext && !screen.hidden && screen.classList.contains('comic') && ['Space', 'Enter', 'ArrowRight'].includes(e.code)) { e.preventDefault(); comicNext(); } });
+  addEventListener('keydown', (e) => { if (comicNext && !screen.hidden && screen.classList.contains('comic') && ['Space', 'Enter', 'ArrowRight'].includes(e.code)) { e.preventDefault(); comicNext(); } else if (e.code === 'ArrowLeft' && comicPrev && !screen.hidden && screen.classList.contains('comic')) { e.preventDefault(); comicPrev(); } });
   const startStory = (m) => (m.endless || !COMICS[m.id] ? api.start(m) : showComic(COMICS[m.id].pre, COMICS[m.id].title, () => api.start(m), m));
   function showIntro() { showComic(COMICS.intro.pre, COMICS.intro.title, () => { save.seenIntro = true; api.persist(); api.toHangar(); }); }
 
