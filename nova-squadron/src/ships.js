@@ -47,7 +47,7 @@ export const MATS = {
   cargo: M(0xa8ad98, tLight, bLight), cargoBox: M(0xd98a35, tLight, bLight), cargoBlue: M(0x3f78c9, tLight, bLight), rock: new THREE.MeshStandardMaterial({ color: 0x8d8377, roughness: 0.95, metalness: 0.05, flatShading: true }),
   white: M(0xf4f4f0, null, null, { metalness: 0.2, roughness: 0.5, side: THREE.DoubleSide }), goldFoil: M(0xd8a23a, null, null, { metalness: 1, roughness: 0.32, clearcoat: 0 }), solar: M(0xffffff, null, null, { metalness: 0.9, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.8 }),
   engine: GLOW(0.35, 1.3, 3.0), engineRed: GLOW(2.6, 0.5, 0.18), engineBig: GLOW(1.7, 0.42, 0.14), eye: GLOW(4.5, 0.5, 0.25), purple: GLOW(2.6, 0.5, 4.2),
-  green: GLOW(0.4, 2.6, 0.8), core: GLOW(4.5, 2.0, 0.5), windows: GLOW(2.2, 1.8, 1.1), blueLight: GLOW(0.5, 1.6, 3.2), goldLight: GLOW(2.6, 0.5, 0.3),
+  green: GLOW(0.4, 2.6, 0.8), core: GLOW(4.5, 2.0, 0.5), windows: GLOW(1.15, 0.92, 0.56), blueLight: GLOW(0.5, 1.6, 3.2), goldLight: GLOW(2.6, 0.5, 0.3),
 };
 
 // ---------- Bauhilfen ----------

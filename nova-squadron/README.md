@@ -24,7 +24,8 @@ Zum Spielen ohne Server: `dist/Trade-Force.html` (eine Datei, erzeugt mit `node 
 - Code, Schiffsmodelle (prozedural), Musik und Effekte: eigens für dieses Spiel geschrieben
 - Explosionen: Feuerball-Shader und 3D-Trümmer (`src/blast.js`); Asteroiden aus Fraktal-Rauschen mit Einschlagkratern
 - Comic-Bilder (`assets/c_*.jpg`), Himmel, Planeten, Titelbild, Gesteins- und Solarzellentextur: mit Higgscheap (GPT Image 2) erzeugt, `assets/`
-- three.js r170 (MIT) in `vendor/`, jsfxr 1.4.1 (Unlicense, https://github.com/chr15m/jsfxr) in `vendor/jsfxr/`
-- Zwei Aufnahmen (Explosion, schwerer Laser) aus „Sci-Fi Sounds“ von Kenney (kenney.nl, CC0 1.0), eingebettet in `src/samples.js`
+- three.js r170 (MIT) in `vendor/`
+- Geräusche: eigene Klangsynthese, `python3 werkzeuge/klang/effekte.py` schreibt `src/klang.js` (43 Klänge, keine Film- oder Serienaufnahmen)
+- Heldenmarsch (`music_theme`) und Marsch der Gegenseite (`music_boss`): eigene Kompositionen, `python3 werkzeuge/klang/musik.py`; Instrumente aus FluidR3 GM (MIT-Lizenz)
 - Musik: „Imminent Threat“ von Matthew Pablo (matthewpablo.com), CC BY 3.0, und „Dark Orchestra“ von szegvari, CC0; beide aus https://github.com/naev/naev-artwork-production (`snd/SOUND_LICENSE.yaml`), als MP3 in `assets/`
 - Eigene Entwürfe und Namen; keine Schiffe, Figuren oder Marken aus Filmen übernommen

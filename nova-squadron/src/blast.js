@@ -28,10 +28,10 @@ export class Blast {
           float cool=pow(1.0-age,1.7); float heat=vB.x*cool*body*(0.45+1.1*n);                           // kühlt von außen nach innen ab
           vec3 fire=mix(vec3(0.75,0.06,0.0), vec3(1.0,0.42,0.04), smoothstep(0.08,0.45,heat));
           fire=mix(fire, vec3(1.0,0.86,0.5), smoothstep(0.45,0.95,heat)); fire=mix(fire, vec3(1.0,1.0,0.95), smoothstep(0.95,1.6,heat));
-          fire=mix(fire, fire.bgr, vB.z);                                                                // Farbvariante (Plasma)
+          fire=mix(fire, fire.bgr, max(vB.z,0.0));                                                                // Farbvariante (Plasma)
           fire*=heat*1.9;
           float sm=vB.y*body*smoothstep(0.02,0.3,age)*(1.0-smoothstep(0.5,1.0,age))*(0.55+0.6*n1);
-          vec3 smoke=vec3(0.07,0.06,0.055)*(0.5+n)+vec3(0.5,0.16,0.02)*cool*0.35;                         // Rauch, von innen angeglüht
+          vec3 smoke=vec3(0.07,0.06,0.055)*(0.5+n)+vec3(0.5,0.16,0.02)*cool*0.35; smoke=mix(smoke, vec3(0.15,0.132,0.115)*(0.35+n), step(vB.z,-0.5));   // Rauch oder Gesteinsstaub, von innen angeglüht
           gl_FragColor=vec4(fire+smoke*sm, sm*0.9); }`,
     });
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; scene.add(this.mesh);
@@ -47,10 +47,10 @@ export class Blast {
             float cool=pow(1.0-age,1.7); float heat=vB.x*cool*body*(0.3+1.4*f);
             vec3 fire=mix(vec3(0.75,0.06,0.0), vec3(1.0,0.42,0.04), smoothstep(0.08,0.45,heat));
             fire=mix(fire, vec3(1.0,0.86,0.5), smoothstep(0.45,0.95,heat)); fire=mix(fire, vec3(1.0,1.0,0.95), smoothstep(0.95,1.6,heat));
-            fire=mix(fire, fire.bgr, vB.z); fire*=heat*1.9;
+            fire=mix(fire, fire.bgr, max(vB.z,0.0)); fire*=heat*1.9;
             float sb=smoothstep(age*0.45,age*0.45+0.25,s);
             float sm=vB.y*sb*smoothstep(0.02,0.3,age)*(1.0-smoothstep(0.5,1.0,age))*(0.45+0.75*s);
-            vec3 smoke=vec3(0.07,0.06,0.055)*(0.4+1.3*s)+vec3(0.5,0.16,0.02)*cool*0.35;
+            vec3 smoke=vec3(0.07,0.06,0.055)*(0.4+1.3*s)+vec3(0.5,0.16,0.02)*cool*0.35; smoke=mix(smoke, vec3(0.15,0.132,0.115)*(0.25+1.25*s), step(vB.z,-0.5));
             gl_FragColor=vec4(fire+smoke*sm, sm*0.9); }`,
       });
     });
@@ -61,6 +61,57 @@ export class Blast {
     this.dmesh = new THREE.InstancedMesh(dg, dm, D); this.dmesh.frustumCulled = false; this.dmesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     _m.makeScale(0, 0, 0); for (let i = 0; i < D; i++) { this.dmesh.setMatrixAt(i, _m); this.dmesh.setColorAt(i, _c.setRGB(0.3, 0.3, 0.33)); this.deb.push({ life: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3(), ax: new THREE.Vector3(1, 0, 0), ang: 0, w: 0, s: new THREE.Vector3(), max: 1, trail: 0 }); }
     scene.add(this.dmesh);
+    // Gesteinssplitter: kantige Brocken mit Felstextur, frisch herausgeschlagen noch glühend
+    const C = this.C = quality === 'low' ? 70 : 240; this.ci = 0; this.chips = [];
+    const cg = new THREE.IcosahedronGeometry(1, 1), cp = cg.attributes.position, seen = {};
+    for (let i = 0; i < cp.count; i++) { const k = [cp.getX(i), cp.getY(i), cp.getZ(i)].map((v) => v.toFixed(3)).join(); const f = (seen[k] ??= rnd(0.62, 1.18)); cp.setXYZ(i, cp.getX(i) * f, cp.getY(i) * f * 0.8, cp.getZ(i) * f * 1.15); }
+    cg.computeVertexNormals(); this.heat = new THREE.InstancedBufferAttribute(new Float32Array(C), 1); cg.setAttribute('iHeat', this.heat);
+    this.chipMat = new THREE.MeshStandardMaterial({ color: 0xb5aa9d, roughness: 0.95, metalness: 0.03 });
+    this.chipMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = 'attribute float iHeat; varying float vHeat; varying vec3 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHeat=iHeat; vO=position;');
+      sh.fragmentShader = 'varying float vHeat; varying vec3 vO;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float hh=vHeat*(0.72+0.28*sin(vO.x*2.7+vO.y*3.1+vO.z*2.3)); hh*=hh; totalEmissiveRadiance+=vec3(3.4,0.0,0.0)*hh+vec3(0.0,1.7,0.0)*hh*hh+vec3(0.0,0.0,1.2)*hh*hh*hh;');
+    };
+    this.cmesh = new THREE.InstancedMesh(cg, this.chipMat, C); this.cmesh.frustumCulled = false; this.cmesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); _m.makeScale(0, 0, 0);
+    for (let i = 0; i < C; i++) { this.cmesh.setMatrixAt(i, _m); this.chips.push({ life: 0, max: 1, hot: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3(), ax: new THREE.Vector3(1, 0, 0), ang: 0, w: 0, s: 1 }); }
+    scene.add(this.cmesh);
+    // Einschlagstellen: glühen weiß bis dunkelrot aus und bleiben als Brandfleck auf dem Felsen; sie drehen sich mit ihm mit
+    const K = this.K = quality === 'low' ? 16 : 44; this.ki = 0; this.marks = [];
+    const kg = new THREE.PlaneGeometry(2, 2); this.kAge = new THREE.InstancedBufferAttribute(new Float32Array(K * 2), 2); kg.setAttribute('iK', this.kAge);
+    this.kmesh = new THREE.InstancedMesh(kg, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
+      vertexShader: 'attribute vec2 iK; varying vec2 vP; varying vec2 vK; void main(){ vP=position.xy; vK=iK; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.0); }',
+      fragmentShader: `varying vec2 vP; varying vec2 vK; float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+        float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+        void main(){ float n=n2(vP*3.4+vK.y*31.0)*0.6+n2(vP*9.0+vK.y*17.0)*0.4; float d=length(vP)+(n-0.5)*0.75; if(d>1.0) discard;
+          float hot=exp(-vK.x*1.15)*smoothstep(0.75,0.0,d)+exp(-vK.x*0.5)*smoothstep(0.62,0.5,n+d*0.45)*smoothstep(0.7,0.1,d)*0.55;      // Schmelze in der Mitte, länger glimmende Risse
+          vec3 g=vec3(3.4,0.0,0.0)*hot+vec3(0.0,2.1,0.0)*hot*hot+vec3(0.0,0.0,1.7)*hot*hot*hot; float a=smoothstep(1.0,0.35,d)*0.82*smoothstep(14.0,10.0,vK.x);
+          gl_FragColor=vec4(g+vec3(0.012,0.010,0.009)*a, a); }`,
+    }), K); this.kmesh.frustumCulled = false; this.kmesh.renderOrder = 2; this.kmesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < K; i++) { this.kmesh.setMatrixAt(i, _m); this.marks.push({ e: null, age: 99, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1 }); }
+    scene.add(this.kmesh);
+  }
+  dust(x, y, z, vx, vy, vz, size, life, a = 0.8) { this.puff(x, y, z, vx, vy, vz, size, life, 0, a, 1.9, -1); }
+  chip(pos, vel, size, hot, life) {
+    const i = this.ci; this.ci = (i + 1) % this.C; const c = this.chips[i]; c.pos.copy(pos); c.vel.copy(vel); c.ax.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(); c.ang = rnd(0, 6); c.w = rnd(1.5, 9) / (0.6 + size * 0.3); c.s = size; c.hot = hot; c.life = c.max = life;
+  }
+  mark(e, p, n, size) {   // Einschlagstelle am Felsen e festmachen (Lage relativ zu dessen Drehung)
+    const i = this.ki; this.ki = (i + 1) % this.K; const k = this.marks[i]; k.e = e; k.age = 0; k.s = size; _q.copy(e.mesh.quaternion).invert();
+    k.p.copy(p).addScaledVector(n, 0.12).sub(e.pos).applyQuaternion(_q); k.q.setFromUnitVectors(_v.set(0, 0, 1), n).premultiply(_q); this.kAge.array[i * 2 + 1] = Math.random();
+  }
+  updateRocks(dt) {
+    let live = 0;
+    for (let i = 0; i < this.C; i++) {
+      const c = this.chips[i]; if (c.life <= 0) continue; live = i + 1; c.life -= dt; if (c.life <= 0) { _m.makeScale(0, 0, 0); this.cmesh.setMatrixAt(i, _m); continue; }
+      c.pos.addScaledVector(c.vel, dt); c.vel.multiplyScalar(Math.pow(0.86, dt)); c.ang += c.w * dt; c.hot *= Math.pow(0.16, dt); this.heat.array[i] = c.hot;
+      _q.setFromAxisAngle(c.ax, c.ang); _m.compose(c.pos, _q, _s.setScalar(c.s * Math.min(1, c.life / 0.7))); this.cmesh.setMatrixAt(i, _m);
+    }
+    this.cmesh.count = Math.max(live, 1); this.cmesh.instanceMatrix.needsUpdate = this.heat.needsUpdate = true; let km = 0;
+    for (let i = 0; i < this.K; i++) {
+      const k = this.marks[i]; if (!k.e) continue; k.age += dt; this.kAge.array[i * 2] = k.age;
+      if (!k.e.alive || k.age > 14) { k.e = null; _m.makeScale(0, 0, 0); this.kmesh.setMatrixAt(i, _m); continue; } km = i + 1;
+      _q.copy(k.e.mesh.quaternion); _v.copy(k.p).applyQuaternion(_q).add(k.e.pos); _q.multiply(k.q); _m.compose(_v, _q, _s.setScalar(k.s)); this.kmesh.setMatrixAt(i, _m);
+    }
+    this.kmesh.visible = km > 0; this.kmesh.instanceMatrix.needsUpdate = this.kAge.needsUpdate = true;
   }
   puff(x, y, z, vx, vy, vz, size, life, heat = 1.2, smoke = 0.8, grow = 1.6, plasma = 0) {
     const i = this.i; this.i = (i + 1) % this.N; const j = i * 3, k = i * 4;
@@ -88,6 +139,7 @@ export class Blast {
     if (!o.noDebris) { const c = Math.min(26, Math.round(3 + size * 4.5)), tint = o.tint || [0.34, 0.35, 0.4]; for (let i = 0; i < c; i++) { _v.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(14, 46) * sq); if (inherit) _v.addScaledVector(inherit, 0.6); this.chunk(pos, _v, rnd(0.7, 1.6) * sq, tint); } }
   }
   update(dt) {
+    this.updateRocks(dt);
     const { pos, vel, a, life, max, size0, grow, spin, N } = this;
     for (let i = 0; i < N; i++) {
       if (life[i] <= 0) continue; const j = i * 3, k = i * 4, l = (life[i] -= dt);

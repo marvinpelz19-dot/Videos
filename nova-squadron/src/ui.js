@@ -57,7 +57,7 @@ export function createUI(api) {
   const asset = (n) => globalThis.NOVA_ASSETS?.[n] || `./assets/${n}.jpg`;
   let comicNext = null, comicPrev = null;
   function showComic(panels, title, onDone, m) {
-    if (!panels || !panels.length) return onDone(); hud.hidden = touch.hidden = true; screen.hidden = false; screen.className = 'screen comic'; api.showcase(null);
+    if (!panels || !panels.length) return onDone(); { const fin = onDone; onDone = () => { api.scene('music_theme'); fin(); }; api.scene('music_hangar'); } hud.hidden = touch.hidden = true; screen.hidden = false; screen.className = 'screen comic'; api.showcase(null);
     const total = panels.length + (m ? 1 : 0), who = [...new Set(panels.flatMap((p) => p.lines.map((l) => l[0])))]; let i = 0, j = 0;
     const foes = m && m.phases ? [...new Set(m.phases.flatMap((p) => (p.spawn || []).map(([k]) => ({ cruiser: 'Kreuzer Rendite', dread: 'Flaggschiff Monopol', target: 'Übungsziele' }[k] || ENEMIES[k]?.name)).filter(Boolean)))] : [];
     screen.innerHTML = `<div class="cv"><header class="cvh"><h2 class="ctitle">${esc(title)}</h2><button class="btn ghost" id="c-skip">${m ? 'Zum Ziel' : 'Überspringen'}</button></header><div class="cstage" id="c-stage"></div>
@@ -210,7 +210,7 @@ export function createUI(api) {
   function toastMenu(t) { const el = $('mtoast'); el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
   function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
   function banner(t, sub = '') { $('banner').innerHTML = `<b>${esc(t)}</b><small>${esc(sub)}</small>`; $('banner').classList.add('show'); bannerT = 2.6; }
-  function comms(name, text) { $('comms').innerHTML = `<b>${esc(name)}</b><span>${esc(text)}</span>`; $('comms').classList.add('show'); commsT = 4.6; sfx.radio(); }
+  function comms(name, text) { $('comms').innerHTML = `<b>${esc(name)}</b><span>${esc(text)}</span>`; $('comms').classList.add('show'); commsT = 4.6; if (/^Mini|Mini übersetzt/.test(name + ' ' + text) || name === 'Mini') sfx.robot(); else sfx.radio(); }
   function flash(type) { const f = $('flash'); f.className = ''; void f.offsetWidth; f.className = 'f-' + type; }
 
   // Upgrade-Auswahl nach jeder Welle: zwei Karten, antippen oder Taste 1 / 2

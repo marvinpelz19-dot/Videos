@@ -108,3 +108,12 @@ Stand Meshy-Credits: zuletzt 331 von 991 (Anfang Dezember).
 ## 10. Nicht mehr vorhanden
 
 Das alte Cloud-System ist weg. Verloren sind: die ursprünglichen Fotos aus den ersten Sitzungen (nur die 20 in `referenzbilder/` sind erhalten), die rohen Meshy-Dateien, die Woop-Gutscheine (Bild und PDF), die früheren Marina-Entwürfe B bis H, das Comic-PDF und die Zwischenstände der Testbilder. Die fertigen Comic-Bilder in `assets/` sind der verlässlichste Stilanker für neue Bilder.
+
+## Stand 22.12.2026: Einschläge, Aufprall, Klang, Tempo
+- **Treffer:** `surface()` in `src/game.js` ermittelt per Strahl den echten Auftreffpunkt. `rockImpact` (Glutfleck, Splitter, Staub), `shatter` (Fels zerbricht), `hullImpact` (Funken am Rumpf). Zeichner dazu in `src/blast.js` (`chip`, `mark`, `dust`) und `src/fx.js` (`Streaks` für Laser und Funken, `shock` für Druckwellen).
+- **Aufprall:** `checkSolids()` schaut entlang der Flugbahn, `collide()` lässt abprallen und dreht das Schiff in rund einer Sekunde weg (`P.auto`). Felsen unter Radius 11 zerschellen.
+- **Sprung** am Anfang und Ende jedes Einsatzes: `updateJump`, Dauer `JUMP`.
+- **Laserfarben:** eigene Seite rot (`src/data.js`), Gegner grün (in `updateFighter`/`updateStatic`).
+- **Klang:** `werkzeuge/klang/effekte.py` und `musik.py` ändern, ausführen, neu bauen. Musik je Szene: `setScene` (Titel/Hangar `music_theme`, Comic `music_hangar`, Einsatz `music_battle`, Bosse `music_boss`).
+- **Tempo:** `adapt()` senkt die Auflösung, wenn es ruckelt; `warmUp()` bereitet im Menü Texturen und Shader vor.
+- **Tests:** `node serve.mjs`, dann `werkzeuge/tests/aufprall.cjs` und `werkzeuge/tests/durchspielen.cjs <Adresse> 0 1 2 …`.

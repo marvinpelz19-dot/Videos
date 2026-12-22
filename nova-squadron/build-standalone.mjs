@@ -9,8 +9,8 @@ const mdir = path.join(R, 'assets/models'), models = fs.existsSync(mdir) ? Objec
 const b64 = (f) => fs.readFileSync(path.join(R, 'vendor/addons/libs/basis', f)).toString('base64'), basis = { 'basis_transcoder.js': 'data:text/javascript;base64,' + b64('basis_transcoder.js'), 'basis_transcoder.wasm': 'data:application/wasm;base64,' + b64('basis_transcoder.wasm') };
 const safe = (s) => s.replace(/<\/script/gi, '<\\/script');
 let page = rd('page.html').replace('url("./assets/keyart.jpg")', `url("${uri('keyart.jpg')}")`);
-page = page.replace(/<script src="\.\/vendor\/jsfxr\/riffwave\.js"><\/script>\s*<script src="\.\/vendor\/jsfxr\/sfxr\.js"><\/script>\s*<script type="module" src="\.\/src\/game\.js"><\/script>/,
-  () => `<script>${safe(rd('vendor/jsfxr/riffwave.js'))}</script>\n<script>${safe(rd('vendor/jsfxr/sfxr.js'))}</script>\n<script>window.NOVA_ASSETS=${JSON.stringify(assets)};window.NOVA_MUSIC=${JSON.stringify(music)};window.NOVA_MODELS=${JSON.stringify(models)};window.NOVA_BASIS=${JSON.stringify(basis)};</script>\n<script>${safe(js)}</script>`);
+page = page.replace(/<script type="module" src="\.\/src\/game\.js"><\/script>/,
+  () => `<script>window.NOVA_ASSETS=${JSON.stringify(assets)};window.NOVA_MUSIC=${JSON.stringify(music)};window.NOVA_MODELS=${JSON.stringify(models)};window.NOVA_BASIS=${JSON.stringify(basis)};</script>\n<script>${safe(js)}</script>`);
 if (page.includes('src="./')) throw new Error('Skripte nicht ersetzt');
 fs.mkdirSync(path.join(R, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(R, 'dist/Trade-Force.html'), `<!DOCTYPE html>\n<html lang="de">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<link rel="icon" href="data:,">\n</head>\n<body style="margin:0">\n${page}</body>\n</html>\n`);
