@@ -9,7 +9,7 @@
 - Einsätze mit mehreren Phasen (Abfangen, Bojenjagd im Asteroidengürtel, Geleitschutz, Kreuzer, Elitestaffel, Flaggschiff) und ein Endlos-Gefecht
 - Fünf Waffen, sieben Upgrades, drei Schiffe, Flügelleute
 - Unendlich Munition und unendlich Leben: fällt der Schild auf null, zündet ein Notschild, der Einsatz läuft weiter
-- Steuerung: Maus oder WASD, Leertaste/Maustaste feuert, Umschalt Schub, C Bremse, Q/E Rolle, R Looping, X Wende, F Nova-Welle, 1–5 Waffe; auf dem Handy linker Daumen und Tasten rechts
+- Steuerung: WASD oder Pfeiltasten (die Maus steuert nicht), Leertaste oder linke Maustaste feuert, Umschalt Schub, C Bremse, Q/E Rolle, R Looping, X Wende, F Nova-Welle, 1–5 Waffe, Esc Pause mit Steuerung und Einstellungen; auf dem Handy linker Daumen und Tasten rechts
 
 ## Starten
 

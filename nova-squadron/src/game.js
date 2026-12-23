@@ -181,7 +181,7 @@ beam.material.color.setRGB(1.2, 2.6, 6); beam.visible = false; scene.add(beam);
 const bossBeam = new THREE.Mesh(beam.geometry, new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); bossBeam.visible = false; scene.add(bossBeam);
 
 // ---------- Eingabe ----------
-const keys = {}, input = { sx: 0, sy: 0, fire: false, boost: false, mouse: false, mx: 0, my: 0, stickId: -1, stx: 0, sty: 0, jx: 0, jy: 0 };
+const keys = {}, input = { sx: 0, sy: 0, fire: false, boost: false, stickId: -1, stx: 0, sty: 0, jx: 0, jy: 0 };
 addEventListener('keydown', (e) => {
   if (e.repeat) return; keys[e.code] = true; if (G.mode !== 'play') { if (G.mode === 'pause' && (e.code === 'Escape' || e.code === 'KeyP')) setPause(false); return; }
   if (e.code === 'KeyQ') roll(-1); else if (e.code === 'KeyE') roll(1); else if (e.code === 'KeyF') nova(); else if (e.code === 'KeyR') maneuver('loop'); else if (e.code === 'KeyX') maneuver('turn');
@@ -192,15 +192,16 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; input.fire = false; if (G.mode === 'play') setPause(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play') setPause(true); });
-canvas.addEventListener('mousemove', (e) => { input.mouse = true; input.mx = (e.clientX / W) * 2 - 1; input.my = (e.clientY / H) * 2 - 1; });
-canvas.addEventListener('mousedown', (e) => { if (e.button === 0) input.fire = true; else if (e.button === 2) roll(input.mx < 0 ? -1 : 1); });
+// Am PC steuert nur die Tastatur. Die Maus schießt (linke Taste), sonst nichts.
+canvas.addEventListener('mousedown', (e) => { if (e.button === 0) input.fire = true; });
 addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('wheel', (e) => { if (G.mode === 'play') cycleWeapon(e.deltaY > 0 ? 1 : -1); }, { passive: true });
+// Im Vollbild nimmt der Browser Escape für sich und beendet nur das Vollbild: dann trotzdem anhalten und das Menü zeigen
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!(document.fullscreenElement || document.webkitFullscreenElement) && G.mode === 'play') setPause(true); });
 // Touch: linker Daumen steuert (Stick entsteht, wo der Daumen aufsetzt)
 const stickEl = document.getElementById('stick'), knobEl = document.getElementById('knob');
 canvas.addEventListener('touchstart', (e) => {
-  e.preventDefault(); input.mouse = false;
+  e.preventDefault();
   for (const t of e.changedTouches) if (input.stickId < 0) { input.stickId = t.identifier; input.stx = t.clientX; input.sty = t.clientY; input.jx = input.jy = 0; stickEl.hidden = false; stickEl.style.transform = `translate(${t.clientX}px,${t.clientY}px)`; knobEl.style.transform = 'translate(0,0)'; }
 }, { passive: false });
 canvas.addEventListener('touchmove', (e) => {
@@ -713,14 +714,13 @@ function updatePlayer(dt) {
   if (input.stickId >= 0) { ix = input.jx; iy = input.jy; }
   else {
     ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); iy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
-    if (!ix && !iy && input.mouse && !isTouch) { const dz = 0.06, f = (v) => (Math.abs(v) < dz ? 0 : clamp((v - Math.sign(v) * dz) / 0.6, -1, 1)); ix = f(input.mx); iy = f(input.my * (H / W > 1 ? 1 : 1.2)); }
   }
   if (save.set.invertY) iy = -iy;
   // Autopilot zurück ins Kampfgebiet
   const off = t1.copy(P.pos).sub(G.center), od = off.length(); G.outside = od > 2300;
   P.sx += (ix - P.sx) * Math.min(1, dt * 9); P.sy += (iy - P.sy) * Math.min(1, dt * 9);
   P.stun = Math.max(0, P.stun - dt * 0.5);
-  const boosting = (keys.ShiftLeft || keys.ShiftRight || input.boost) && P.rollT <= 0 && P.stun < 0.5, braking = (keys.KeyC || keys.ControlLeft || input.brake) && !boosting;
+  const boosting = (keys.ShiftLeft || keys.ShiftRight || input.boost) && P.rollT <= 0 && P.stun < 0.5, braking = (keys.KeyC || input.brake) && !boosting;
   if (boosting && P.boost < 0.05) sfx.boost();
   P.boost += ((boosting ? 1 : 0) - P.boost) * Math.min(1, dt * 4); P.brake += ((braking ? 1 : 0) - P.brake) * Math.min(1, dt * 5);
   if (P.boost > 0.8) G.did.boost = true; if (P.brake > 0.8) G.did.brake = true; P.manCd -= dt;

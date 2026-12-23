@@ -100,7 +100,7 @@ export function createUI(api) {
           ${tile('missions', ICON.play, 'Spielen', save.bestWave ? `Wellen-Gefecht · Rekord Welle ${save.bestWave}` : 'Wellen-Gefecht und Story', 'main')}
           ${tile('comic', ICON.book, 'Comic', 'Gesamter Comic sofort lesbar')}
           ${tile('ship', ICON.wing, 'Schiff & Waffen', esc(shipName))}
-          ${tile('settings', ICON.gear, 'Einstellungen', 'Grafik, Ton, Tempo')}</div></div>`;
+          ${tile('settings', ICON.gear, 'Einstellungen', 'Steuerung, Grafik, Ton')}</div></div>`;
       screen.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { tab = b.dataset.go; home = false; sfx.click(); showHangar(); }));
       $('b-full').onclick = () => api.fullscreen(); return;
     }
@@ -118,8 +118,14 @@ export function createUI(api) {
     screen.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; sfx.click(); showHangar(); }));
     screen.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { sel = b.dataset.m === 'endless' ? ENDLESS : MISSIONS[+b.dataset.m]; sfx.click(); showHangar(); }));
     screen.querySelectorAll('[data-ship]').forEach((b) => (b.onclick = () => { save.ship = b.dataset.ship; api.persist(); sfx.click(); showHangar(); }));
+    bindSettings(showHangar);
+    const go = $('b-go'); if (go) go.onclick = () => { sfx.click(); startStory(sel); };
+    $('b-full').onclick = () => api.fullscreen();
+  }
+  // Schalter der Einstellungen verbinden; redraw zeichnet die Seite danach neu (Hauptmenü oder Pause)
+  function bindSettings(redraw) {
     screen.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => {
-      const k = b.dataset.set; if (k === 'quality') { save.set.quality = b.dataset.v; api.quality(); } else if (k === 'pace') { save.set.pace = +b.dataset.v; api.settings(); } else { save.set[k] = !save.set[k]; api.settings(); } sfx.click(); showHangar();
+      const k = b.dataset.set; if (k === 'quality') { save.set.quality = b.dataset.v; api.quality(); } else if (k === 'pace') { save.set.pace = +b.dataset.v; api.settings(); } else { save.set[k] = !save.set[k]; api.settings(); } sfx.click(); redraw();
     }));
     const dl = $('b-dl'); if (dl) dl.onclick = async () => {   // die geladene Seite ist das ganze Spiel in einer Datei
       try { sfx.click(); const r = await fetch('./index.html'); if (!r.ok) throw 0; const u = URL.createObjectURL(new Blob([await r.blob()], { type: 'text/html' })), a = document.createElement('a'); a.href = u; a.download = 'Trade-Force.html'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toastMenu('Download gestartet: Trade-Force.html'); } catch { toastMenu('Download gerade nicht möglich'); }
@@ -128,8 +134,6 @@ export function createUI(api) {
       const zeig = () => { if (!up.isConnected) return; $('upd-t').textContent = TF.text(); up.textContent = TF.knopf(); up.disabled = TF.laeuft(); };
       TF.zeig = zeig; zeig(); up.onclick = () => { sfx.click(); TF.los(); };
     }
-    const go = $('b-go'); if (go) go.onclick = () => { sfx.click(); startStory(sel); };
-    $('b-full').onclick = () => api.fullscreen();
   }
   function missions() {
     const cards = MISSIONS.map((m, i) => {
@@ -171,12 +175,18 @@ export function createUI(api) {
     const weapons = WEAPONS.map((w, i) => { const open = w.unlock <= n, on = lo.includes(i); return `<li class="${open ? (on ? 'on' : '') : 'locked'}"><span class="key wic">${ICON[w.id]}</span><b>${w.name}</b><small>${open ? w.desc : `Nach Einsatz ${w.unlock}`}</small><button class="btn${on ? '' : ' ghost'}" data-wp="${i}" ${open ? '' : 'disabled'}>${!open ? 'Gesperrt' : on ? 'An Bord' : 'Einbauen'}</button></li>`; }).join('');
     return `<div class="viewer" aria-hidden="true"></div><h2 class="sec">Schiff</h2><div class="ships">${ships}</div><h2 class="sec">Bewaffnung der ${esc(cur.name)} <small>${lo.length} von ${sl} Waffenplätzen belegt · alle mit unendlich Munition</small></h2><ul class="wlist">${weapons}</ul><p class="note">Jedes Schiff hat seine eigene Ausstattung. Ist kein Platz mehr frei, ersetzt die neue Waffe die älteste. Im Wellen-Gefecht kommen die Waffen über die Upgrades.</p>`;
   }
-  function settings() {
+  // Steuerung zum Nachschauen: das passende Gerät zuerst, auf dem Handy ohne Tastatur
+  function controls() {
+    const k = (...n) => n.map((x) => `<kbd>${x}</kbd>`).join(' '), ic = (n, flip) => `<span class="kic${flip ? ' flip' : ''}">${ICON[n]}</span>`, list = (t, rows) => `<div class="ctl"><h3>${t}</h3><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`;
+    const pc = list('Tastatur', [['Steuern', `${k('W', 'A', 'S', 'D')} oder Pfeiltasten`], ['Schneller fliegen', `${k('Umschalt')} halten`], ['Langsamer fliegen', `${k('C')} halten`], ['Schießen', `${k('Leertaste')} oder linke Maustaste`], ['Ausweichrolle', `${k('Q')} links · ${k('E')} rechts`], ['Looping', k('R')], ['Wende', k('X')], ['Nova-Welle', k('F')], ['Waffe wechseln', `${k('1')} bis ${k('5')}`], ['Pause und Einstellungen', k('Esc')]]);
+    const tb = list('Tablet und Handy', [['Steuern', 'Linker Daumen auf dem Bild'], ['Schneller fliegen', `${ic('boost')} halten`], ['Langsamer fliegen', `${ic('brake')} halten`], ['Schießen', `${ic('fire')} halten`], ['Ausweichrolle', `${ic('roll', 1)} links · ${ic('roll')} rechts`], ['Looping', ic('loop')], ['Wende', ic('turn')], ['Nova-Welle', ic('nova')], ['Waffe wechseln', 'Waffensymbol unten antippen'], ['Pause und Einstellungen', ic('pause')]]);
+    return `<h2 class="sec">Steuerung</h2><div class="ctls">${!api.isTouch ? pc + tb : Math.min(innerWidth, innerHeight) < 600 ? tb : tb + pc}</div>`;
+  }
+  function settings(inFlight) {
     const s = save.set, tg = (k, n, d) => `<div class="ucard"><div><b>${n}</b><small>${d}</small></div><button class="btn" data-set="${k}">${s[k] ? 'An' : 'Aus'}</button></div>`;
-    return `<div class="ups"><div class="ucard"><div><b>Grafik</b><small>Hoch mit Leuchteffekten. Niedrig für ältere Geräte.</small></div><span class="seg">${[['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']].map(([v, n]) => `<button class="btn${s.quality === v ? '' : ' ghost'}" data-set="quality" data-v="${v}">${n}</button>`).join('')}</span></div>
-      ${tg('sound', 'Effekte', 'Waffen, Explosionen, Funk')}${tg('music', 'Musik', 'Eigene Filmmusik: Hörner, Streicher, Taikos')}${tg('autofire', 'Auto-Feuer', 'Feuert selbst, sobald ein Ziel im Fadenkreuz liegt')}<div class="ucard"><div><b>Spieltempo</b><small>Wie schnell alles abläuft. Dein Schub bleibt immer stark.</small></div><span class="seg">${[[0.75, 'Ruhig'], [0.88, 'Normal'], [1, 'Schnell']].map(([v, n]) => `<button class="btn${s.pace === v ? '' : ' ghost'}" data-set="pace" data-v="${v}">${n}</button>`).join('')}</span></div>${tg('invertY', 'Höhenruder umkehren', 'Stick nach unten zieht die Nase hoch')}${globalThis.TF ? `<div class="ucard"><div><b>App-Version</b><small id="upd-t" role="status">${esc(TF.text())}</small></div><button class="btn" id="b-upd">${TF.knopf()}</button></div>` : ''}${globalThis.NOVA_ASSETS && location.protocol.startsWith('http') ? '<div class="ucard"><div><b>Spiel als Datei sichern</b><small>Lädt das ganze Spiel als eine einzige Datei herunter. Sie läuft am Computer und auf Android-Geräten per Doppelklick, auch ohne Internet.</small></div><button class="btn" id="b-dl">Herunterladen</button></div>' : ''}</div>
-      <div class="keys"><h2 class="sec">Musik</h2><p>Gefecht: „Imminent Threat“ von Matthew Pablo (matthewpablo.com), Lizenz CC BY 3.0. Hangar: „Dark Orchestra“ von szegvari, Lizenz CC0. Beide aus dem quelloffenen Spiel Naev. Fanfare und Ersatzmusik: eigens für dieses Spiel.</p></div>
-      <div class="keys"><h2 class="sec">Steuerung</h2><p><b>Tastatur und Maus:</b> Maus oder WASD steuern · Leertaste oder linke Maustaste feuert · Umschalt Schub · Q / E Ausweichrolle · F Nova-Welle · 1–5 oder Mausrad Waffe · Esc Pause</p><p><b>Touch:</b> linker Daumen steuert · rechts Feuer, Schub, Rolle, Nova · Waffe antippen zum Wechseln</p></div>`;
+    return `${inFlight ? '' : controls()}<h2 class="sec">Einstellungen</h2><div class="ups"><div class="ucard"><div><b>Grafik</b><small>Hoch mit Leuchteffekten. Niedrig für ältere Geräte.</small></div><span class="seg">${[['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']].map(([v, n]) => `<button class="btn${s.quality === v ? '' : ' ghost'}" data-set="quality" data-v="${v}">${n}</button>`).join('')}</span></div>
+      ${tg('sound', 'Effekte', 'Waffen, Explosionen, Funk')}${tg('music', 'Musik', 'Eigene Filmmusik: Hörner, Streicher, Taikos')}${tg('autofire', 'Auto-Feuer', 'Feuert selbst, sobald ein Ziel im Fadenkreuz liegt')}<div class="ucard"><div><b>Spieltempo</b><small>Wie schnell alles abläuft. Dein Schub bleibt immer stark.</small></div><span class="seg">${[[0.75, 'Ruhig'], [0.88, 'Normal'], [1, 'Schnell']].map(([v, n]) => `<button class="btn${s.pace === v ? '' : ' ghost'}" data-set="pace" data-v="${v}">${n}</button>`).join('')}</span></div>${tg('invertY', 'Höhenruder umkehren', 'Stick nach unten zieht die Nase hoch')}${globalThis.TF ? `<div class="ucard"><div><b>App-Version</b><small id="upd-t" role="status">${esc(TF.text())}</small>${inFlight ? '<small>Ein Update startet die App neu, der laufende Einsatz beginnt dann von vorn.</small>' : ''}</div><button class="btn" id="b-upd">${TF.knopf()}</button></div>` : ''}${globalThis.NOVA_ASSETS && location.protocol.startsWith('http') ? '<div class="ucard"><div><b>Spiel als Datei sichern</b><small>Lädt das ganze Spiel als eine einzige Datei herunter. Sie läuft am Computer und auf Android-Geräten per Doppelklick, auch ohne Internet.</small></div><button class="btn" id="b-dl">Herunterladen</button></div>' : ''}</div>
+      <div class="keys"><h2 class="sec">Musik</h2><p>Gefecht: „Imminent Threat“ von Matthew Pablo (matthewpablo.com), Lizenz CC BY 3.0. Hangar: „Dark Orchestra“ von szegvari, Lizenz CC0. Beide aus dem quelloffenen Spiel Naev. Fanfare und Ersatzmusik: eigens für dieses Spiel.</p></div>`;
   }
 
   // ---- HUD ----
@@ -185,7 +195,7 @@ export function createUI(api) {
   function milestone(n, total, bonus) { pips(n); goalT = 0; $('goal').classList.remove('show'); banner(total ? `MEILENSTEIN ${n} VON ${total} ERREICHT` : `WELLE ${n} ÜBERSTANDEN`, `+${fmt(bonus)} Credits`); }
   function showGame(m, total = 0) {
     pipsTotal = total; pips(0); const gc = $('goal'); gc.innerHTML = `<em>${esc(m.name)} · ${esc(m.place)}</em><span>Dein Ziel</span><b>${esc(m.aim || m.name)}</b><p>${esc(m.why || '')}</p><small>${total ? total + ' Meilensteine' : 'Ohne Ende'} · Leben ∞ · Munition ∞</small>`; if (m.waves) { gc.classList.add('show'); goalT = 3.5; } else { gc.classList.remove('show'); goalT = 0; banner(m.name.toUpperCase(), m.aim); }   // Story: das Ziel stand schon im Comic
-    screen.hidden = true; hud.hidden = false; touch.hidden = !api.isTouch; lastWeaponKey = ''; $('comms').classList.remove('show'); $('banner').classList.remove('show');
+    $('b-pause').style.visibility = ''; screen.hidden = true; hud.hidden = false; touch.hidden = !api.isTouch; lastWeaponKey = ''; $('comms').classList.remove('show'); $('banner').classList.remove('show');
     $('boss').hidden = true; $('convoy').hidden = !m.convoy; weaponChanged(true);
   }
   function weaponChanged(force) {
@@ -227,10 +237,13 @@ export function createUI(api) {
   function hideChoice() { $('choice').hidden = true; choiceCb = null; }
   addEventListener('keydown', (e) => { if (!choiceCb) return; const b = $('choice').querySelector(`[data-c="${e.code === 'Digit1' ? 0 : e.code === 'Digit2' ? 1 : -1}"]`); if (b) b.click(); });
   function showPause(on) {
-    if (!on) { screen.hidden = true; return; }
-    screen.hidden = false; screen.className = 'screen pause';
+    $('b-pause').style.visibility = on ? 'hidden' : ''; if (!on) { screen.hidden = true; return; }
+    const y = screen.classList.contains('pmenu') && !screen.hidden ? screen.scrollTop : 0;   // nach einem Schalter an derselben Stelle bleiben
+    screen.hidden = false; screen.className = 'screen pause pmenu';
     screen.innerHTML = `<div class="modal"><p class="eyebrow">Pause</p><h2>Einsatz angehalten</h2>
-      <button class="btn big" id="p-res">Weiterfliegen</button><button class="btn ghost" id="p-full">Vollbild an / aus</button><button class="btn ghost" id="p-quit">Einsatz beenden</button></div>`;
+      <div class="pbtns"><button class="btn big" id="p-res">Weiterfliegen</button><button class="btn ghost" id="p-full">Vollbild an / aus</button><button class="btn ghost" id="p-quit">Einsatz beenden</button></div>
+      ${controls()}${settings(true)}</div>`;
+    screen.scrollTop = y; bindSettings(() => showPause(true));
     $('p-res').onclick = () => { sfx.click(); api.resume(); }; $('p-full').onclick = () => api.fullscreen(); $('p-quit').onclick = () => { sfx.click(); api.quit(); };
   }
   let outroSeen = false;
