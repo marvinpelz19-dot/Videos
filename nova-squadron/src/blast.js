@@ -25,7 +25,7 @@ export class Blast {
         void main(){ float age=vA.z; if(age>=1.0) discard; vec2 q=vUv*2.0; float r=length(q);
           vec2 sd=vec2(vA.w*37.0, vA.w*91.0); float n=fbm(q*1.9+sd+vec2(0.0,-age*1.4)); float n1=fbm(q*4.3+sd*1.7+vec2(age*0.8,0.0));
           float d=r+(n-0.5)*1.05+(n1-0.5)*0.35; float body=smoothstep(1.0,0.18,d);                       // zerfaserter Rand
-          float cool=pow(1.0-age,1.7); float heat=vB.x*cool*body*(0.45+1.1*n);                           // kühlt von außen nach innen ab
+          float cool=pow(max(0.0,1.0-age),1.7); float heat=vB.x*cool*body*(0.45+1.1*n);                           // kühlt von außen nach innen ab
           vec3 fire=mix(vec3(0.75,0.06,0.0), vec3(1.0,0.42,0.04), smoothstep(0.08,0.45,heat));
           fire=mix(fire, vec3(1.0,0.86,0.5), smoothstep(0.45,0.95,heat)); fire=mix(fire, vec3(1.0,1.0,0.95), smoothstep(0.95,1.6,heat));
           fire=mix(fire, fire.bgr, max(vB.z,0.0));                                                                // Farbvariante (Plasma)
@@ -44,7 +44,7 @@ export class Blast {
           void main(){ float age=vA.z; if(age>=1.0) discard; float cell=floor(vA.w*3.999);
             vec2 uv=(vec2(mod(cell,2.0),floor(cell*0.5))+clamp(vUv+0.5,0.0,1.0))*0.5; vec2 tx=texture2D(atlas,uv).rg; float f=tx.r, s=tx.g;
             float er=age*0.7; float body=smoothstep(er,er+0.3,f);                                            // Wolke löst sich von den dünnen Stellen her auf
-            float cool=pow(1.0-age,1.7); float heat=vB.x*cool*body*(0.3+1.4*f);
+            float cool=pow(max(0.0,1.0-age),1.7); float heat=vB.x*cool*body*(0.3+1.4*f);
             vec3 fire=mix(vec3(0.75,0.06,0.0), vec3(1.0,0.42,0.04), smoothstep(0.08,0.45,heat));
             fire=mix(fire, vec3(1.0,0.86,0.5), smoothstep(0.45,0.95,heat)); fire=mix(fire, vec3(1.0,1.0,0.95), smoothstep(0.95,1.6,heat));
             fire=mix(fire, fire.bgr, max(vB.z,0.0)); fire*=heat*1.9;

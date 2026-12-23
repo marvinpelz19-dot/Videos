@@ -72,7 +72,9 @@ function setupQuality() {
   if (q === 'low') { composer?.dispose(); composer = null; heat = null; } else {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: q !== 'high' ? 0 : renderer.getPixelRatio() < 1.5 ? 4 : 2 });   // Stufe „Hoch“: Mehrfachabtastung für glatte Kanten
     composer?.dispose(); composer = new EffectComposer(renderer, rt); composer.setPixelRatio(renderer.getPixelRatio()); composer.addPass(new RenderPass(scene, camera)); heat = new ShaderPass(HeatShader); heat.enabled = false; composer.addPass(heat);
-    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.5, 0.5, 0.92); { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => { const k = clamp(620 / h, 0.5, 1); f(Math.ceil(w * k), Math.ceil(h * k)); }; } composer.addPass(bloom);   // Leuchten bei großen Bildern in halber Auflösung
+    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.5, 0.5, 0.92);
+    bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); if( any(isnan(texel)) || any(isinf(texel)) ) texel = vec4(0.0); texel = clamp( texel, 0.0, 200.0 );');   // ein einziger ungültiger Bildpunkt würde sonst zu einem schwarzen Rechteck über dem Schiff
+    { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => { const k = clamp(620 / h, 0.5, 1); f(Math.ceil(w * k), Math.ceil(h * k)); }; } composer.addPass(bloom);   // Leuchten bei großen Bildern in halber Auflösung
     composer.addPass(new OutputPass());
   }
   resize();
@@ -134,7 +136,7 @@ blast.chipMat.map = tex('tex_rock');
 const atmoMat = (c) => new THREE.ShaderMaterial({
   uniforms: { col: { value: new THREE.Color(c[0], c[1], c[2]) }, sunDir: { value: V() } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
   vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vW; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); vW=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*mv; }',
-  fragmentShader: 'uniform vec3 col; uniform vec3 sunDir; varying vec3 vN; varying vec3 vV; varying vec3 vW; void main(){ float rim=pow(1.0-abs(dot(vN,vV)),2.2); float lit=smoothstep(-0.35,0.5,dot(vW,sunDir)); gl_FragColor=vec4(col*rim*lit*1.6,rim*lit); }',
+  fragmentShader: 'uniform vec3 col; uniform vec3 sunDir; varying vec3 vN; varying vec3 vV; varying vec3 vW; void main(){ float rim=pow(max(0.0,1.0-abs(dot(vN,vV))),2.2); float lit=smoothstep(-0.35,0.5,dot(vW,sunDir)); gl_FragColor=vec4(col*rim*lit*1.6,rim*lit); }',
 });
 function glowSprite(c, size) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fx.tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); s.material.color.setRGB(c[0], c[1], c[2]); s.scale.setScalar(size); return s;
@@ -172,7 +174,7 @@ const waveRing = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.09, 160, 1, t
   fragmentShader: 'uniform float fade; uniform float time; varying float vY; varying float vA; void main(){ float core=exp(-vY*vY*26.0); float halo=exp(-vY*vY*3.2); float fl=0.75+0.25*sin(vA*46.0+time*14.0)*sin(vA*17.0-time*9.0); gl_FragColor=vec4((vec3(1.3,1.6,2.4)*core*1.0+vec3(0.25,0.55,1.5)*halo*0.35*fl)*fade,1.0); }' }));
 const waveShell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ uniforms: { fade: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
   vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
-  fragmentShader: 'uniform float fade; varying vec3 vN; varying vec3 vV; void main(){ float rim=pow(1.0-abs(dot(vN,vV)),3.0); float edge=pow(1.0-abs(dot(vN,vV)),9.0); gl_FragColor=vec4((vec3(0.3,0.55,1.3)*rim*0.5+vec3(0.9,1.3,2.4)*edge*2.6)*fade,1.0); }' }));
+  fragmentShader: 'uniform float fade; varying vec3 vN; varying vec3 vV; void main(){ float rim=pow(max(0.0,1.0-abs(dot(vN,vV))),3.0); float edge=pow(max(0.0,1.0-abs(dot(vN,vV))),9.0); gl_FragColor=vec4((vec3(0.3,0.55,1.3)*rim*0.5+vec3(0.9,1.3,2.4)*edge*2.6)*fade,1.0); }' }));
 waveRing.visible = waveShell.visible = false; waveRing.frustumCulled = waveShell.frustumCulled = false; scene.add(waveRing, waveShell);
 const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
 beam.material.color.setRGB(1.2, 2.6, 6); beam.visible = false; scene.add(beam);
@@ -917,4 +919,4 @@ function toggleFullscreen() {   // Vollbild: klappt in Chrome, Edge, Firefox und
 function toHangar() { clearWorld(); G.mode = 'hangar'; G.mission = null; G.run = null; setScene('music_theme'); ui.hideChoice(); setIntensity(0.1); buildEnv(ENVS[['kerasis', 'belt', 'deep'][doneCount() % 3]]); ui.showHangar(); }
 window.claude?.hot?.snapshot?.(() => ({}));
 setupQuality(); buildEnv(ENVS.kerasis); ui.showTitle(); requestAnimationFrame(frame);
-if (new URLSearchParams(location.search).has('debug')) window.__nova = { camera, rockModels, detailModels, blast, plume, getHeat: () => heat, spawn: (kinds) => kinds.forEach((k) => spawnGroup([k, 1], true)), musicInfo, klangInfo, sfx, G, P, save, renderer, AQ, surface, collide, startMission, MISSIONS, ENDLESS, kill, nextPhase, finishMission, input, toHangar };
+if (new URLSearchParams(location.search).has('debug')) window.__nova = { getComposer: () => composer, scene, camera, rockModels, detailModels, blast, plume, getHeat: () => heat, spawn: (kinds) => kinds.forEach((k) => spawnGroup([k, 1], true)), musicInfo, klangInfo, sfx, G, P, save, renderer, AQ, surface, collide, startMission, MISSIONS, ENDLESS, kill, nextPhase, finishMission, input, toHangar };

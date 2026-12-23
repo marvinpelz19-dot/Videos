@@ -120,3 +120,4 @@ Das alte Cloud-System ist weg. Verloren sind: die ursprünglichen Fotos aus den 
 - **Klang:** `werkzeuge/klang/effekte.py` und `musik.py` ändern, ausführen, neu bauen. Musik je Szene: `setScene` (Titel/Hangar `music_theme`, Comic `music_hangar`, Einsatz `music_battle`, Bosse `music_boss`).
 - **Tempo:** `adapt()` senkt die Auflösung, wenn es ruckelt; `warmUp()` bereitet im Menü Texturen und Shader vor.
 - **Tests:** `node serve.mjs`, dann `werkzeuge/tests/aufprall.cjs` und `werkzeuge/tests/durchspielen.cjs <Adresse> 0 1 2 …`.
+- `werkzeuge/tests/bildpunkte.cjs <Adresse> 0 1 2 …` sucht ungültige Bildpunkte. Nach jeder Änderung an Shadern laufen lassen: Ein einziger ungültiger Punkt wird auf echten Grafikkarten zu einem schwarzen Rechteck über dem Schiff (Fehler vom 23.12.2026). Regel: Die Basis von `pow()` nie negativ werden lassen.
