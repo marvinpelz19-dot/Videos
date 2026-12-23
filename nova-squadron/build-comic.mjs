@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { COMICS, MISSIONS } from './src/data.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let n = 0;
-const panel = (p) => `<figure class="panel"><img src="./assets/${p.img}.jpg" alt="" loading="${n++ < 2 ? 'eager' : 'lazy'}" width="930" height="620"><div class="txt"><figcaption class="cap">${esc(p.cap)}</figcaption>${p.fx ? `<span class="fx">${esc(p.fx)}</span>` : ''}${p.lines.map(([w, t], i) => `<p class="bub b${i % 2}"><b>${esc(w)}</b>${esc(t)}</p>`).join('')}</div></figure>`;
+const panel = (p) => `<figure class="panel"><img src="./assets/${p.img}.jpg" alt="" loading="${n++ < 2 ? 'eager' : 'lazy'}" width="930" height="620"><div class="txt"><figcaption class="cap">${esc(p.cap)}</figcaption>${p.fx ? `<span class="fx">${esc(p.fx)}</span>` : ''}${p.lines.map(([w, t, d], i) => `<p class="bub b${i % 2}${d ? ' denk' : ''}"><b>${esc(w)}</b>${esc(t)}</p>`).join('')}</div></figure>`;
 const chapter = (t) => `<h2 class="chap">${esc(t)}</h2>`;
 let out = chapter(COMICS.intro.title) + COMICS.intro.pre.map(panel).join('\n');
 MISSIONS.forEach((m, i) => {
@@ -36,6 +36,7 @@ h1 { font-family: "Bangers", Impact, sans-serif; font-weight: 400; font-size: cl
 .fx { align-self: center; font-family: "Bangers", Impact, sans-serif; font-weight: 400; font-size: clamp(26px, 3.6vw, 44px); color: var(--yellow); -webkit-text-stroke: 1.5px var(--ink); text-shadow: 3px 3px 0 var(--red); transform: rotate(-4deg); }
 .bub { margin: 0 10px; max-width: 94%; background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 6px 12px 8px; font-size: clamp(14px, 1.55vw, 17px); line-height: 1.25; box-shadow: 3px 3px 0 rgba(0,0,0,.5); }
 .bub.b0 { align-self: flex-start; border-bottom-left-radius: 2px; } .bub.b1 { align-self: flex-end; border-bottom-right-radius: 2px; }
+.bub.denk { border-style: dotted; border-radius: 26px; font-style: italic; } .bub.denk b { font-style: normal; } .bub.denk b::after { content: " denkt …"; opacity: .75; }
 .bub b { display: block; font-family: "Bangers", Impact, sans-serif; font-weight: 400; letter-spacing: .05em; color: var(--red); }
 .mission { position: relative; margin: 6px auto; width: min(100%, 760px); background: var(--ink) ; color: #f4ead2; border: 4px solid var(--yellow); box-shadow: 8px 8px 0 var(--shadow); padding: 54px 22px 18px; text-align: center; }
 .mission .burst { position: absolute; left: 16px; top: -14px; transform: rotate(-5deg); font-family: "Bangers", Impact, sans-serif; font-size: 30px; letter-spacing: .04em; color: #fff; background: var(--red); border: 3px solid #f4ead2; padding: 4px 16px; }

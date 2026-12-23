@@ -24,6 +24,7 @@ Ein Weihnachtsgeschenk für **Marc Heistermann** (Handelsverband Essen, Jurist, 
    ```
 3. Zum Veröffentlichen bauen: `npm run build`. Das erzeugt `dist/Trade-Force.html` (Einzeldatei), `dist/web/` (Netlify-Paket) und `comic/page.html`.
 4. Hochladen: entweder den Ordner `dist/web` bei Netlify unter „Deploys“ der Seite `trade-force-essen` hineinziehen, oder `export NETLIFY_TOKEN=...` und `werkzeuge/deploy-netlify.sh`.
+5. Neue Fassung aufs Gerät: In der App unter Einstellungen, „App-Version“, auf „Nach Update suchen“ tippen. Geräte mit einer Fassung vor dem 23.12.2026 haben den Knopf noch nicht: dort einmal `https://trade-force-essen.netlify.app/neu.html` öffnen. Technik: `src/aktualisieren.js`, `src/sw-vorlage.js`, `neu-vorlage.html`, erzeugt durch `build-web.mjs`.
 5. Mit `?debug=1` hinter der Adresse (z. B. `http://127.0.0.1:8188/index.html?debug=1`) gibt es `window.__nova` zum Testen (Einsatz starten, Gegner erzeugen, töten).
 
 ## 3. Ordner
@@ -93,6 +94,8 @@ Stand Meshy-Credits: zuletzt 331 von 991 (Anfang Dezember).
 | Marvin | Erfinder (Kanupolo), Lockenkopf mit Brille und Bart |
 | Oma Helga | Marcs Mutter, kurze rotblonde Haare, Brille, orange Jacke; steuert die „Ruhrperle“, strickt |
 | Opa Hans | lange graue zurückgekämmte Haare, dunkles Jackett; findet den Streit unnötig (nur als Witz) |
+| Oma Erika | Astrids Mutter; brauner Bob mit Pony, schmale dunkle Brille, weiße Perlenkette, pinker Pullover; schlägt am Ende den Griechen vor |
+| Carsten | Astrids Bruder (mit C); kurzes dunkles Haar mit Seitenscheitel, schwarze Jacke; bestellt immer griechischen Salat ohne Feta und eine kleine Pommes |
 | Mini | kleiner dunkelblauer Auto-Roboter im Clubman-Stil, Co-Pilot; klemmende Hecktür |
 | Kanders | Gegenspieler, „Hauptgeschäftsführer Kanders“ (echter Name des Unternehmerverband-Geschäftsführers, Aussehen erfunden) |
 

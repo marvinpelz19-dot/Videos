@@ -63,7 +63,7 @@ export function createUI(api) {
     screen.innerHTML = `<div class="cv"><header class="cvh"><h2 class="ctitle">${esc(title)}</h2><button class="btn ghost" id="c-skip">${m ? 'Zum Ziel' : 'Überspringen'}</button></header><div class="cstage" id="c-stage"></div>
       <footer class="cvf"><button class="carrow" id="c-prev" aria-label="Eine Seite zurück" title="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg></button><div class="cmid"><div class="cdots" id="c-dots"></div><span class="chint">${api.isTouch ? 'Pfeil oder Tippen: weiter' : 'Pfeil, Klick oder Leertaste: weiter'}</span></div><button class="carrow" id="c-next" aria-label="Eine Seite weiter" title="Weiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg></button></footer></div>`;
     const stage = $('c-stage'), finish = () => { comicNext = comicPrev = null; onDone(); };
-    const bubbles = (p, upto, pop) => p.lines.slice(0, upto + 1).map((l, k) => `<div class="bubble b${who.indexOf(l[0]) % 2}${k === upto && pop ? ' pop' : ''}"><b>${esc(l[0])}</b>${esc(l[1])}</div>`).join('');
+    const bubbles = (p, upto, pop) => p.lines.slice(0, upto + 1).map((l, k) => `<div class="bubble b${who.indexOf(l[0]) % 2}${l[2] ? ' denk' : ''}${k === upto && pop ? ' pop' : ''}"><b>${esc(l[0])}</b>${esc(l[1])}</div>`).join('');
     const draw = (enter) => {
       const pv = $('c-prev'); if (pv) pv.disabled = i === 0 && j === 0;
       $('c-dots').innerHTML = Array.from({ length: total }, (_, k) => `<i class="${k < i ? 'on' : k === i ? 'cur' : ''}"></i>`).join('');
@@ -72,9 +72,9 @@ export function createUI(api) {
         $('c-go').onclick = (e) => { e.stopPropagation(); sfx.click(); finish(); }; $('c-back').onclick = (e) => { e.stopPropagation(); sfx.click(); comicNext = null; api.toHangar(); }; $('c-skip').hidden = true; return;
       }
       const p = panels[i];
-      if (enter) { stage.innerHTML = `<figure class="cpanel big enter t${i % 2}"><img src="${asset(p.img)}" alt=""><figcaption class="ccap">${esc(p.cap)}</figcaption>${p.fx ? `<span class="cfx">${esc(p.fx)}</span>` : ''}<div class="cbubs" id="c-bubs">${bubbles(p, j, true)}</div></figure>`; const nx = panels[i + 1]; if (nx) new Image().src = asset(nx.img); }
+      if (enter) { stage.innerHTML = `<figure class="cpanel big enter t${i % 2}"><span class="cimg${p.zoom ? ' zoom' : ''}"><img src="${asset(p.img)}" alt=""></span><figcaption class="ccap">${esc(p.cap)}</figcaption>${p.fx ? `<span class="cfx">${esc(p.fx)}</span>` : ''}<div class="cbubs" id="c-bubs">${bubbles(p, j, true)}</div></figure>`; const nx = panels[i + 1]; if (nx) new Image().src = asset(nx.img); }
       else $('c-bubs').innerHTML = bubbles(p, j, true);
-      const cb = $('c-bubs'); if (cb) cb.scrollTop = cb.scrollHeight;   // neueste Sprechblase immer sichtbar
+      const cb = $('c-bubs'); if (cb) cb.scrollTop = cb.scrollHeight; if (enter) stage.scrollTop = 0; if (cb && stage.scrollHeight > stage.clientHeight + 1) stage.scrollTop = j ? stage.scrollHeight : 0;   // neueste Sprechblase immer sichtbar
     };
     comicNext = () => { const p = panels[i]; if (p && j < p.lines.length - 1) { j++; sfx.click(); draw(false); } else if (i < total - 1) { i++; j = 0; sfx.roll(); draw(true); } else if (!m) { sfx.click(); finish(); } };
     comicPrev = () => { if (i === 0 && j === 0) return; if (j > 0) { j--; sfx.click(); draw(false); } else { i = Math.min(i, panels.length) - 1; j = panels[i].lines.length - 1; sfx.roll(); draw(true); } };
@@ -124,6 +124,10 @@ export function createUI(api) {
     const dl = $('b-dl'); if (dl) dl.onclick = async () => {   // die geladene Seite ist das ganze Spiel in einer Datei
       try { sfx.click(); const r = await fetch('./index.html'); if (!r.ok) throw 0; const u = URL.createObjectURL(new Blob([await r.blob()], { type: 'text/html' })), a = document.createElement('a'); a.href = u; a.download = 'Trade-Force.html'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toastMenu('Download gestartet: Trade-Force.html'); } catch { toastMenu('Download gerade nicht möglich'); }
     };
+    const up = $('b-upd'); if (up) {   // prüft beim Server, lädt die neueste Fassung und startet neu
+      const zeig = () => { if (!up.isConnected) return; $('upd-t').textContent = TF.text(); up.textContent = TF.knopf(); up.disabled = TF.laeuft(); };
+      TF.zeig = zeig; zeig(); up.onclick = () => { sfx.click(); TF.los(); };
+    }
     const go = $('b-go'); if (go) go.onclick = () => { sfx.click(); startStory(sel); };
     $('b-full').onclick = () => api.fullscreen();
   }
@@ -170,7 +174,7 @@ export function createUI(api) {
   function settings() {
     const s = save.set, tg = (k, n, d) => `<div class="ucard"><div><b>${n}</b><small>${d}</small></div><button class="btn" data-set="${k}">${s[k] ? 'An' : 'Aus'}</button></div>`;
     return `<div class="ups"><div class="ucard"><div><b>Grafik</b><small>Hoch mit Leuchteffekten. Niedrig für ältere Geräte.</small></div><span class="seg">${[['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']].map(([v, n]) => `<button class="btn${s.quality === v ? '' : ' ghost'}" data-set="quality" data-v="${v}">${n}</button>`).join('')}</span></div>
-      ${tg('sound', 'Effekte', 'Waffen, Explosionen, Funk')}${tg('music', 'Musik', 'Eigene Filmmusik: Hörner, Streicher, Taikos')}${tg('autofire', 'Auto-Feuer', 'Feuert selbst, sobald ein Ziel im Fadenkreuz liegt')}<div class="ucard"><div><b>Spieltempo</b><small>Wie schnell alles abläuft. Dein Schub bleibt immer stark.</small></div><span class="seg">${[[0.75, 'Ruhig'], [0.88, 'Normal'], [1, 'Schnell']].map(([v, n]) => `<button class="btn${s.pace === v ? '' : ' ghost'}" data-set="pace" data-v="${v}">${n}</button>`).join('')}</span></div>${tg('invertY', 'Höhenruder umkehren', 'Stick nach unten zieht die Nase hoch')}${globalThis.NOVA_ASSETS && location.protocol.startsWith('http') ? '<div class="ucard"><div><b>Spiel als Datei sichern</b><small>Lädt das ganze Spiel als eine einzige Datei herunter. Sie läuft am Computer und auf Android-Geräten per Doppelklick, auch ohne Internet.</small></div><button class="btn" id="b-dl">Herunterladen</button></div>' : ''}</div>
+      ${tg('sound', 'Effekte', 'Waffen, Explosionen, Funk')}${tg('music', 'Musik', 'Eigene Filmmusik: Hörner, Streicher, Taikos')}${tg('autofire', 'Auto-Feuer', 'Feuert selbst, sobald ein Ziel im Fadenkreuz liegt')}<div class="ucard"><div><b>Spieltempo</b><small>Wie schnell alles abläuft. Dein Schub bleibt immer stark.</small></div><span class="seg">${[[0.75, 'Ruhig'], [0.88, 'Normal'], [1, 'Schnell']].map(([v, n]) => `<button class="btn${s.pace === v ? '' : ' ghost'}" data-set="pace" data-v="${v}">${n}</button>`).join('')}</span></div>${tg('invertY', 'Höhenruder umkehren', 'Stick nach unten zieht die Nase hoch')}${globalThis.TF ? `<div class="ucard"><div><b>App-Version</b><small id="upd-t" role="status">${esc(TF.text())}</small></div><button class="btn" id="b-upd">${TF.knopf()}</button></div>` : ''}${globalThis.NOVA_ASSETS && location.protocol.startsWith('http') ? '<div class="ucard"><div><b>Spiel als Datei sichern</b><small>Lädt das ganze Spiel als eine einzige Datei herunter. Sie läuft am Computer und auf Android-Geräten per Doppelklick, auch ohne Internet.</small></div><button class="btn" id="b-dl">Herunterladen</button></div>' : ''}</div>
       <div class="keys"><h2 class="sec">Musik</h2><p>Gefecht: „Imminent Threat“ von Matthew Pablo (matthewpablo.com), Lizenz CC BY 3.0. Hangar: „Dark Orchestra“ von szegvari, Lizenz CC0. Beide aus dem quelloffenen Spiel Naev. Fanfare und Ersatzmusik: eigens für dieses Spiel.</p></div>
       <div class="keys"><h2 class="sec">Steuerung</h2><p><b>Tastatur und Maus:</b> Maus oder WASD steuern · Leertaste oder linke Maustaste feuert · Umschalt Schub · Q / E Ausweichrolle · F Nova-Welle · 1–5 oder Mausrad Waffe · Esc Pause</p><p><b>Touch:</b> linker Daumen steuert · rechts Feuer, Schub, Rolle, Nova · Waffe antippen zum Wechseln</p></div>`;
   }
