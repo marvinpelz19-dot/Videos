@@ -27,8 +27,8 @@ export const SHIPS = [
 
 // hp, Tempo, Wenderate (rad/s), Radius, Credits, Punkte
 export const ENEMIES = {
-  drone: { name: 'Heuschrecke', hp: 55, speed: 54, turn: 1.5, r: 5, credit: 25, score: 100, fire: 1.5, dmg: 5 },
-  inter: { name: 'Kurshai', hp: 40, speed: 84, turn: 2.1, r: 4.5, credit: 40, score: 150, fire: 1.1, dmg: 4 },
+  drone: { name: 'Heuschrecke', hp: 70, speed: 54, turn: 1.5, r: 5, credit: 25, score: 100, fire: 1.5, dmg: 5 },
+  inter: { name: 'Kurshai', hp: 52, speed: 84, turn: 2.1, r: 4.5, credit: 40, score: 150, fire: 1.1, dmg: 4 },
   bomber: { name: 'Abmahner', hp: 230, speed: 40, turn: 0.9, r: 8, credit: 70, score: 250, fire: 2.6, dmg: 14 },
   ace: { name: 'Liquidator', hp: 900, speed: 78, turn: 2.0, r: 6.5, credit: 350, score: 1500, fire: 0.5, dmg: 6 },
   turret: { name: 'Geschützturm', hp: 170, speed: 0, turn: 0, r: 8, credit: 50, score: 200, fire: 1.5, dmg: 6 },
@@ -166,7 +166,7 @@ export const MISSIONS = [
     brief: 'Der Unternehmerverband schickt Heuschrecken-Drohnen gegen die Marktstation über Rüttenscheid. Wer sie besetzt, diktiert dort die Preise. Fang den Schwarm ab.',
     phases: [
       { label: 'Heuschrecken abfangen', spawn: [['drone', 6]], comms: [['Astrid', 'Marc, der Schwarm ist da. Waffen frei. Und pass auf dich auf.']] },
-      { label: 'Zweite Welle zerstören', spawn: [['drone', 8]], comms: [['Mini', 'Die wollen die Marktstation. Ich bleibe an deinem Flügel.']] },
+      { label: 'Zweite Welle zerstören', spawn: [['drone', 8]], comms: [['Mini', 'Die wollen die Marktstation. Flieg ihnen entgegen, Marc.']] },
       { label: 'Kurshaie ausschalten', spawn: [['drone', 5], ['inter', 4]], comms: [['Astrid', 'Schnelle Signaturen. Das sind Kurshaie. Halt sie dir vom Heck.']] },
       { label: 'Korvette Vollstrecker zerstören', spawn: [['corvette', 1], ['drone', 4]], comms: [['Astrid', 'Da kommt ihr Führungsschiff: die Korvette Vollstrecker. Sechs Geschütze, dicke Panzerung. Bleib in Bewegung und nimm sie auseinander.']] },
     ],
@@ -214,7 +214,7 @@ export const MISSIONS = [
       { label: 'Vorhut zerschlagen', spawn: [['corvette', 1], ['inter', 6], ['drone', 6]], comms: [['Astrid', 'Viele Kontakte. Bleib in Bewegung, Nova Eins.']] },
       { label: 'Goldtransporter abfangen', spawn: [['hauler', 2], ['drone', 6], ['kami', 4]], comms: [['Mini', 'Zwei Goldtransporter! Damit bezahlt Kanders seine Flotte. Hol sie dir, das gibt fette Prämie.']] },
       { label: 'Ersten Liquidator stellen', spawn: [['ace', 1], ['inter', 6]], comms: [['Liquidator', 'Du hast meinen Partner in Zollverein abgeschrieben. Das wird teuer.']] },
-      { label: 'Die Doppelspitze brechen', spawn: [['ace', 2], ['drone', 8], ['bomber', 2]], comms: [['Mini', 'Zwei auf einmal. Ich nehme dir die Kleinen ab.']] },
+      { label: 'Die Doppelspitze brechen', spawn: [['ace', 2], ['drone', 8], ['bomber', 2]], comms: [['Mini', 'Zwei auf einmal. Halte Abstand und nimm sie dir einzeln vor.']] },
     ],
   },
   {

@@ -238,7 +238,14 @@ function spawnAround(dist0, dist1, out) {
   randUnit(out); if (out.dot(P.fwd) < 0.1) out.addScaledVector(P.fwd, 1.4).normalize();
   out.y *= 0.5; return out.normalize().multiplyScalar(rand(dist0, dist1)).add(P.pos);
 }
+// Neue Gegner tauchen weit vorn auf, damit man auf sie zufliegt; am Rand des Kampfgebiets in Richtung Mitte
+function spawnAhead(dist0, dist1, out) {
+  randUnit(out).multiplyScalar(0.75).add(P.fwd); out.y *= 0.5; out.normalize().multiplyScalar(rand(dist0, dist1)).add(P.pos);
+  if (out.distanceTo(G.center) > 1900) out.sub(P.pos).normalize().multiplyScalar(0.6).add(t4.copy(G.center).sub(P.pos).normalize()).normalize().multiplyScalar(rand(dist0, dist1)).add(P.pos);
+  return out;
+}
 function pickTarget(e) {
+  if (e.kind === 'shielder') { let f = null, bd = 1e9; for (const x of G.ents) if (x.alive && x.team === 1 && x.fighter && x.kind !== 'shielder' && x.kind !== 'kami') { const d = x.pos.distanceToSquared(e.pos); if (d < bd) { bd = d; f = x; } } if (f) return f; }   // bleibt bei seinen Leuten
   const tr = G.ents.filter((x) => x.kind === 'transport');
   if (e.kind === 'bomber' && tr.length) return tr[(Math.random() * tr.length) | 0];
   if (Math.random() < 0.62) return P;
@@ -249,15 +256,15 @@ function spawnGroup([kind, n], objective) {
   if (kind === 'target') { for (let i = 0; i < n; i++) { const e = addEnt('target', t1.copy(P.pos).addScaledVector(P.fwd, 260 + i * 70).addScaledVector(P.right, (i - (n - 1) / 2) * 80).addScaledVector(UP, (i % 2) * 40 - 10), { objective }); e.spin = 0.5; fx.flash(e.pos, 50, [1, 0.8, 0.3], 0.5); } return; }
   if (kind === 'hauler') { for (let i = 0; i < n; i++) { const p = spawnAround(600, 760, V()), e = addEnt('hauler', p, { objective }); e.dir.copy(P.pos).sub(p).cross(UP).normalize().multiplyScalar(i % 2 ? 1 : -1); e.dir.y = 0; e.dir.normalize(); fx.flash(p, 120, [1.4, 1.0, 0.3], 0.7); fx.ring(p, 160, [1, 0.7, 0.2], 1); } return; }
   if (kind === 'buoy') { for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + rand(0.6), e = addEnt('buoy', V(Math.cos(a) * rand(300, 620), rand(-120, 120), Math.sin(a) * rand(300, 620) + 250), { objective }); e.spin = rand(0.3, 0.8); } return; }
-  const c = spawnAround(560, 820, V()), show = !G.jump;
+  const c = V(), show = !G.jump, big = kind === 'corvette';
   for (let i = 0; i < n; i++) {
+    if (i % 3 === 0) { spawnAhead(big ? 800 : 860, big ? 950 : 1150, c); if (show) fx.ring(c, 120, [1, 0.3, 0.2], 0.9); }   // kleine Trupps statt eines Pulks
     const p = c.clone().add(randUnit(t1).multiplyScalar(rand(20, 90))), e = addEnt(kind, p, { objective });
-    e.dir.copy(P.pos).sub(p).normalize(); e.tgt = pickTarget(e); e.breakDist = kind === 'bomber' ? 110 : kind === 'kami' ? 0 : kind === 'corvette' ? 240 : rand(50, 90); if (kind === 'kami') e.tgt = P;
+    e.dir.copy(P.pos).sub(p).normalize(); e.tgt = pickTarget(e); e.breakDist = kind === 'kami' ? 0 : big ? 300 : kind === 'ace' ? rand(170, 230) : rand(210, 300); e.farDist = big ? 420 : rand(400, 540); if (kind === 'kami') e.tgt = P;
     if (G.mission.endless) { const k = (1 + G.phase * 0.05) * (G.phaseDef?.boss && (kind === 'corvette' || kind === 'ace') ? 1.6 : 1); e.hp = e.maxHp = e.hp * k; }
     e.baseSpeed = e.speed * rand(0.72, 1.2); e.pace = 1; e.paceT = rand(1.5, 5);   // jeder fliegt sein eigenes Tempo
     if (show) fx.flash(p, 60, [1.2, 0.4, 0.3], 0.5);
   }
-  if (show) fx.ring(c, 120, [1, 0.3, 0.2], 0.9);
 }
 function spawnCapital(dread) {
   const mesh = buildCapital(dread), pos = dread ? V(260, -90, 1250) : V(150, -50, 820); mesh.position.copy(pos); world.add(mesh);
@@ -323,7 +330,7 @@ function startMission(m) {
   if (!weaponOpen(P.weapon) || m.tutorial || m.waves) P.weapon = 0;
   if (!weaponOpen(P.weapon)) P.weapon = Math.max(0, WEAPONS.findIndex((w, i) => weaponOpen(i)));
   camFwd.set(0, 0, 1);
-  for (let i = 0; i < 1 + up('wing'); i++) addAlly();
+  // Marc fliegt allein: Partnerschiffe gibt es nur als gewähltes Upgrade im Wellen-Gefecht
   for (let i = 0; i < Math.max(14, env.asteroids); i++) {   // Asteroiden treiben durch jedes Kampfgebiet
     const r = rand(7, 40) * (Math.random() < 0.14 ? 2.2 : 1), p = randUnit(V()).multiplyScalar(rand(170, 1150)); p.y *= 0.45; p.z += 250; addRock(p, r);
   }
@@ -566,12 +573,16 @@ function updateFighter(e, dt) {
     t2.copy(T.pos).sub(e.pos); dist = t2.length();
     if (e.state === 'attack') {
       des.copy(t2).addScaledVector(T.vel, dist / 260).normalize();
-      if (dist < e.breakDist) { e.state = 'break'; e.timer2 = rand(1.2, 2.6); randUnit(t3); e.breakDir = (e.breakDir || V()).copy(e.dir).multiplyScalar(0.5).add(t3).normalize(); }
+      const near = e.team === 0 ? 70 : T === P || e.kind === 'corvette' ? e.breakDist : T.team === 1 ? 45 : 110;   // Abstand zu Marc halten; an Frachter und Schützlinge näher heran
+      if (dist < near) {
+        e.state = 'break'; e.timer2 = rand(1.2, 2.6); randUnit(t3); e.breakDir = (e.breakDir || V());
+        if (e.team === 1 && T === P) { e.timer2 = rand(3.5, 5.5); e.breakDir.copy(t2).normalize().multiplyScalar(-0.8).add(t3).normalize(); } else e.breakDir.copy(e.dir).multiplyScalar(0.5).add(t3).normalize();   // dreht ab und fliegt weg, bis wieder Platz ist
+      }
       if (e.kind === 'ace') {   // weicht aus, wenn der Spieler auf sie zielt
         t3.copy(e.pos).sub(P.pos).normalize(); if (t3.dot(P.fwd) > 0.985 && dist < 420 && (e.jinkCd = (e.jinkCd || 0) - dt) < 0) { e.jinkCd = 1.6; e.state = 'break'; e.timer2 = 0.7; randUnit(t3); e.breakDir = (e.breakDir || V()).crossVectors(e.dir, t3).normalize(); }
         des.addScaledVector(UP, Math.sin(G.t * 2.3 + e.cd) * 0.35).normalize();
       }
-    } else { des.copy(e.breakDir); if ((e.timer2 -= dt) < 0) { e.state = 'attack'; if (e.team === 1) e.tgt = pickTarget(e); } }
+    } else { des.copy(e.breakDir); if ((e.timer2 -= dt) < 0 || (e.team === 1 && T === P && dist > (e.farDist || 1e9))) { e.state = 'attack'; if (e.team === 1) e.tgt = pickTarget(e); } }
   }
   if (G.cap && !G.cap.dead) for (const h of G.cap.hull) { t3.copy(e.pos).sub(h.c); const d = t3.length(); if (d < h.r + 45) des.addScaledVector(t3.normalize(), 2.5 * (1 - d / (h.r + 45)) + 0.5).normalize(); }
   if (!e.def.big) for (const o of G.obst) { t3.copy(o.pos).sub(e.pos); const al = t3.dot(e.dir), lim = o.br + 9; if (al < -o.br || al > o.br + 95) continue; t3.addScaledVector(e.dir, -al); const pd = t3.length(); if (pd < lim) { des.addScaledVector(t3, (-2.2 * (1 - pd / lim) - 0.5) / (pd || 1)).normalize(); } }   // Felsen und Stationen umfliegen
@@ -592,11 +603,11 @@ function updateFighter(e, dt) {
     if ((e.cd -= dt) < 0 && d < 720) { const g = CORV_GUNS[(e.gun = ((e.gun || 0) + 1) % 6)]; t3.set(g[0], g[1], g[2]).applyQuaternion(e.mesh.quaternion).add(e.pos); t2.copy(P.pos).addScaledVector(P.vel, d / 210).sub(t3).normalize(); randUnit(t4); t2.addScaledVector(t4, 0.03).normalize(); const b = newBolt(t3, t2, 210, 1, e.def.dmg, [0.7, 4.4, 0.6]); b.len = 15; b.w = 0.8; fx.flash(t3, 9, [0.5, 3, 0.5], 0.08); e.cd = e.def.fire * rand(0.7, 1.4); if (d < 450) sfx.heavy(0.13, 1.6); }
     return;
   }
-  if ((e.cd -= dt) < 0 && T && e.state === 'attack' && dist < 460 && e.def.fire !== 0) {
+  if ((e.cd -= dt) < 0 && T && e.state === 'attack' && dist < (e.team === 1 ? 560 : 460) && e.def.fire !== 0) {
     t2.normalize(); if (t2.dot(e.dir) > 0.975) {
       if (e.team === 0) { newBolt(e.pos, t3.copy(T.pos).addScaledVector(T.vel, dist / 400).sub(e.pos).normalize(), 400, 0, 7, [4.6, 0.5, 0.3]).r = 1.5; e.cd = 0.22; }
       else if (e.kind === 'bomber') { const b = newBolt(e.pos, t2, 110, 1, e.def.dmg, [3.6, 2.0, 0.3], 2); b.w = b.len = 2.6; b.life = 4.5; b.r = 2; b.target = T; e.cd = e.def.fire * rand(0.8, 1.3); }
-      else { t3.copy(T.pos).addScaledVector(T.vel, dist / 190).sub(e.pos).normalize(); randUnit(t4); t3.addScaledVector(t4, e.kind === 'ace' ? 0.018 : 0.035).normalize(); const b = newBolt(e.pos, t3, 190, 1, e.def.dmg, e.kind === 'ace' ? [2.6, 0.7, 4.6] : [0.45, 4.2, 0.5]); b.len = 8; b.w = 0.5; e.cd = e.def.fire * rand(0.6, 1.4) * (e.burst = ((e.burst || 0) + 1) % 4 ? 0.22 : 1.6); if (dist < 380) { t3.copy(e.pos).sub(P.pos); const dp = t3.length(); if (dp < 420) sfx.enemyShot(clamp(t3.dot(P.right) / dp, -1, 1), 1 - dp / 420); } }
+      else { t3.copy(T.pos).addScaledVector(T.vel, dist / 190).sub(e.pos).normalize(); randUnit(t4); t3.addScaledVector(t4, e.kind === 'ace' ? 0.018 : 0.035).normalize(); const b = newBolt(e.pos, t3, 190, 1, e.def.dmg, e.kind === 'ace' ? [2.6, 0.7, 4.6] : [0.45, 4.2, 0.5]); b.len = 8; b.w = 0.5; b.life = 3; e.cd = e.def.fire * rand(0.6, 1.4) * (e.burst = ((e.burst || 0) + 1) % 4 ? 0.22 : 1.6); if (dist < 380) { t3.copy(e.pos).sub(P.pos); const dp = t3.length(); if (dp < 420) sfx.enemyShot(clamp(t3.dot(P.right) / dp, -1, 1), 1 - dp / 420); } }
     } else e.cd = 0.15;
   }
   if (e.team === 1 && e.hp < e.maxHp * 0.6 && Math.random() < dt * (e.def.big ? 26 : 14)) { const k = e.hp / e.maxHp, o = e.def.big ? 14 : 2; blast.puff(e.pos.x + rand(-o, o), e.pos.y + rand(-o * 0.3, o * 0.3), e.pos.z + rand(-o, o), 0, 0, 0, (e.def.big ? 9 : 4) * rand(0.7, 1.3), 0.9, k < 0.3 ? 1.1 : 0.2, 0.9, 1.5); }   // unter 60 % Rauch, unter 30 % Flammen
@@ -759,7 +770,8 @@ function updatePlayer(dt) {
   // Zielerfassung
   let best = null, bs = 1e9;
   for (const e of G.ents) {
-    if (!e.alive || e.team !== 1) continue; t2.copy(e.pos).sub(P.pos); const d = t2.length(); if (d > (e.fighter ? 760 : 1000)) continue;
+    if (!e.alive || e.team !== 1) continue; t2.copy(e.pos).sub(P.pos); const d = t2.length(); if (d > (e.fighter && !e.def.big ? 520 : 1000)) continue;   // Jäger erst aus der Nähe: erst hinfliegen, dann schießen
+   
     const ang = Math.acos(clamp(t2.dot(P.fwd) / d, -1, 1)); if (ang > 0.42) continue; const s = ang + d / 4000 + (e.shielded ? 0.5 : 0); if (s < bs) { bs = s; best = { e, ang, dist: d }; }
   }
   G.lock = best;

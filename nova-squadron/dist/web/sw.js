@@ -1,5 +1,5 @@
 // Vorlage für dist/web/sw.js (build-web.mjs setzt Fassung und Größe ein)
-const V = '916f75c314', BYTES = 50595609, C = 'tf2-' + V, SEITE = './index.html', KLEIN = ['./manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const V = 'aa874f455b', BYTES = 50596410, C = 'tf2-' + V, SEITE = './index.html', KLEIN = ['./manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const melde = async (d) => { for (const c of await self.clients.matchAll({ includeUncontrolled: true, type: 'window' })) c.postMessage({ tf: 1, v: V, ...d }); };
 async function lade() {
   const c = await caches.open(C);
