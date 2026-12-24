@@ -44,11 +44,11 @@ export const ENEMIES = {
 };
 
 export const ENVS = {
-  kerasis: { sky: 'sky_crimson', planet: 'planet_desert', planetPos: [-0.55, -0.32, 0.77], planetSize: 0.62, atmo: [1.0, 0.55, 0.3], sun: [0.7, 0.45, 0.55], sunCol: [1.0, 0.86, 0.7], ambient: 0x553344, asteroids: 0 },
+  kerasis: { sky: 'sky_crimson', planet: 'planet_desert', planetPos: [-0.55, -0.32, 0.77], planetSize: 0.62, atmo: [1.0, 0.55, 0.3], sun: [0.7, 0.45, 0.55], sunCol: [1.0, 0.86, 0.7], ambient: 0x553344, asteroids: 0, clouds: 0.75, cities: 1 },
   belt: { sky: 'sky_teal', planet: 'planet_gas', planetPos: [0.6, 0.18, 0.78], planetSize: 0.8, ring: true, atmo: [0.4, 0.8, 1.0], sun: [-0.6, 0.5, 0.6], sunCol: [0.8, 0.92, 1.0], ambient: 0x223a55, asteroids: 70 },
-  pyra: { sky: 'sky_gold', planet: 'planet_lava', planetPos: [0.1, -0.62, 0.78], planetSize: 0.9, atmo: [1.0, 0.35, 0.1], sun: [0.3, 0.7, -0.6], sunCol: [1.0, 0.75, 0.5], ambient: 0x4a2a22, asteroids: 14, glow: true },
+  pyra: { sky: 'sky_gold', planet: 'planet_lava', planetPos: [0.1, -0.62, 0.78], planetSize: 0.9, atmo: [1.0, 0.35, 0.1], sun: [0.3, 0.7, -0.6], sunCol: [1.0, 0.75, 0.5], ambient: 0x4a2a22, asteroids: 14, glow: true, clouds: 0.4 },
   deep: { sky: 'sky_gold', planet: 'planet_gas', planetPos: [-0.7, 0.3, -0.64], planetSize: 0.45, ring: true, atmo: [0.7, 0.5, 1.0], sun: [0.5, 0.4, 0.75], sunCol: [1.0, 0.8, 0.95], ambient: 0x3a2a55, asteroids: 0 },
-  nebula: { sky: 'sky_teal', planet: 'planet_desert', planetPos: [0.75, -0.25, -0.6], planetSize: 0.4, atmo: [0.5, 0.9, 1.0], sun: [-0.4, 0.6, 0.7], sunCol: [0.85, 0.95, 1.0], ambient: 0x2a3a4a, asteroids: 24 },
+  nebula: { sky: 'sky_teal', planet: 'planet_desert', planetPos: [0.75, -0.25, -0.6], planetSize: 0.4, atmo: [0.5, 0.9, 1.0], sun: [-0.4, 0.6, 0.7], sunCol: [0.85, 0.95, 1.0], ambient: 0x2a3a4a, asteroids: 24, clouds: 0.85, cities: 1 },
 };
 
 // Die Geschichte: Im Essen-System (alle Orte tragen Namen aus Essen) will der Unternehmerverband die Wirtschaft der

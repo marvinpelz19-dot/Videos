@@ -8,7 +8,8 @@ set -euo pipefail
 SITE=1e7d9fe3-5a4d-45da-89c1-7b3999b6adcf
 cd "$(dirname "$0")/../dist/web"
 rm -f /tmp/trade-force-web.zip && zip -q -r /tmp/trade-force-web.zip .
-ID=$(curl -sS -X POST "https://api.netlify.com/api/v1/sites/$SITE/deploys" -H "Authorization: Bearer $NETLIFY_TOKEN" -H "Content-Type: application/zip" --data-binary @/tmp/trade-force-web.zip | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('id') or d)")
+ART=""; [ "${VORSCHAU:-}" = 1 ] && ART="?draft=true&branch=vorschau"   # Vorschau: eigene Adresse, Live-Seite bleibt
+ID=$(curl -sS -X POST "https://api.netlify.com/api/v1/sites/$SITE/deploys$ART" -H "Authorization: Bearer $NETLIFY_TOKEN" -H "Content-Type: application/zip" --data-binary @/tmp/trade-force-web.zip | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('id') or d)")
 echo "Deploy $ID"
 for i in $(seq 1 40); do sleep 8
   R=$(curl -sS "https://api.netlify.com/api/v1/deploys/$ID" -H "Authorization: Bearer $NETLIFY_TOKEN" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('state'), d.get('error_message') or '')")

@@ -3,7 +3,7 @@
 <body><main><h1>TRADE FORCE</h1><p id="t" role="status">Prüfe, ob es eine neuere Fassung gibt …</p><i><b id="b"></b></i><button id="k" hidden>Nochmal</button></main>
 <script>// Fassung prüfen und aktualisieren. Nur in der Online-Fassung (build-web.mjs setzt dies in den Seitenkopf und in neu.html).
 (() => {
-  const V = 'neu', DATUM = '24.12.2026, 17:41 Uhr'; let z = 'ruhe', p = 0, gedrueckt = false, reg = null, t0 = 0;
+  const V = 'neu', DATUM = '24.12.2026, 19:23 Uhr'; let z = 'ruhe', p = 0, gedrueckt = false, reg = null, t0 = 0;
   const TF = window.TF = { zeig: null, v: V, laeuft: () => z === 'pruefen' || z === 'laden' || z === 'start',
     text: () => ({ ruhe: `Installiert: Fassung vom ${DATUM}`, pruefen: 'Prüfe, ob es eine neuere Fassung gibt …', aktuell: `Du hast die aktuellste Fassung (${DATUM}).`, laden: `Neue Fassung wird geladen: ${p} %. Bitte die App offen lassen.`, bereit: 'Die neue Fassung ist geladen. Dein Spielstand bleibt erhalten.', start: 'Neue Fassung ist da. Die App startet neu …', offline: 'Kein Internet. Bitte mit dem WLAN verbinden und noch einmal drücken.', fehler: 'Das Laden hat nicht geklappt. Bitte noch einmal drücken.' })[z],
     knopf: () => ({ pruefen: 'Prüft …', laden: p + ' %', start: '…', bereit: 'Neu starten', offline: 'Nochmal', fehler: 'Nochmal' })[z] || 'Nach Update suchen', los };

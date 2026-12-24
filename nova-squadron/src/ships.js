@@ -30,8 +30,20 @@ function windowCanvas(seed) {
   for (let row = 0; row < 26; row++) { if (r() < 0.45) continue; const y = 8 + row * 19.5; let x = r() * 30; while (x < 500) { const w = 3 + r() * 5; if (r() < 0.55) { g.fillStyle = r() < 0.85 ? `rgba(255,${200 + r() * 40},${130 + r() * 60},${0.5 + r() * 0.5})` : 'rgba(120,200,255,0.9)'; g.fillRect(x, y, w, 3); } x += w + 3 + r() * (r() < 0.2 ? 60 : 8); } }
   return c;
 }
+function deckCanvas(seed) {   // Fensterband: einzelne helle und dunkle Fenster in drei Decks
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), r = rng(seed); g.fillStyle = '#0a0b0e'; g.fillRect(0, 0, 512, 512);
+  for (let y = 3; y < 512; y += 16) for (let x = 2; x < 510;) { const w = 5 + ((r() * 3) | 0) * 4, k = r(); if (k < 0.62) { const v = 0.45 + r() * 0.55; g.fillStyle = k < 0.07 ? `rgba(130,200,255,${v})` : `rgba(255,${205 + r() * 40},${140 + r() * 70},${v})`; g.fillRect(x, y, w, 9); } x += w + 4 + (r() < 0.12 ? 14 : 0); }
+  return c;
+}
+function hullWindowCanvas(seed) {   // Rumpffenster: kurze Reihen, dazwischen viel dunkle Wand
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), r = rng(seed); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512);
+  for (let y = 14; y < 500; y += 34) { let x = r() * 60; while (x < 490) { const n = 2 + ((r() * 7) | 0), h = r() < 0.3 ? 12 : 8; for (let i = 0; i < n && x < 498; i++, x += 17) if (r() < 0.8) { g.fillStyle = r() < 0.88 ? `rgb(255,${205 + r() * 40},${130 + r() * 70})` : 'rgb(130,200,255)'; g.fillRect(x, y, 10, h); } x += 40 + r() * 150; } }
+  return c;
+}
 const cLight = panelCanvas(7, 208, 34, 0.5, 'rgba(255,120,20,0.9)'), cDark = panelCanvas(23, 150, 44, 0.8, 'rgba(170,30,40,0.9)'), cHuge = panelCanvas(51, 150, 50, 0.85, 'rgba(30,32,38,0.9)');
-const tLight = texFrom(cLight), tDark = texFrom(cDark), tHuge = texFrom(cHuge), bLight = texFrom(cLight, false), bDark = texFrom(cDark, false), bHuge = texFrom(cHuge, false), tWin = texFrom(windowCanvas(5));
+const tLight = texFrom(cLight), tDark = texFrom(cDark), tHuge = texFrom(cHuge), bLight = texFrom(cLight, false), bDark = texFrom(cDark, false), bHuge = texFrom(cHuge, false);
+const tWin = texFrom(windowCanvas(5));
+export const tHullWin = texFrom(hullWindowCanvas(21));
 
 const M = (color, map, bump, o = {}) => new THREE.MeshPhysicalMaterial({ color, map, bumpMap: bump, bumpScale: 1.4, metalness: 0.55, roughness: 0.42, clearcoat: 0.8, clearcoatRoughness: 0.22, envMapIntensity: 1.15, ...o });
 const GLOW = (r, g, b) => { const m = new THREE.MeshBasicMaterial({ toneMapped: false }); m.color.setRGB(r, g, b); return m; };
@@ -47,7 +59,7 @@ export const MATS = {
   cargo: M(0xa8ad98, tLight, bLight), cargoBox: M(0xd98a35, tLight, bLight), cargoBlue: M(0x3f78c9, tLight, bLight), rock: new THREE.MeshStandardMaterial({ color: 0x8d8377, roughness: 0.95, metalness: 0.05, flatShading: true }),
   white: M(0xf4f4f0, null, null, { metalness: 0.2, roughness: 0.5, side: THREE.DoubleSide }), goldFoil: M(0xd8a23a, null, null, { metalness: 1, roughness: 0.32, clearcoat: 0 }), solar: M(0xffffff, null, null, { metalness: 0.9, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.8 }),
   engine: GLOW(0.35, 1.3, 3.0), engineRed: GLOW(2.6, 0.5, 0.18), engineBig: GLOW(1.7, 0.42, 0.14), eye: GLOW(4.5, 0.5, 0.25), purple: GLOW(2.6, 0.5, 4.2),
-  green: GLOW(0.4, 2.6, 0.8), core: GLOW(4.5, 2.0, 0.5), windows: GLOW(1.15, 0.92, 0.56), blueLight: GLOW(0.5, 1.6, 3.2), goldLight: GLOW(2.6, 0.5, 0.3),
+  green: GLOW(0.4, 2.6, 0.8), core: GLOW(4.5, 2.0, 0.5), windows: GLOW(1.15, 0.92, 0.56), deck: Object.assign(GLOW(2.6, 2.2, 1.7), { map: texFrom(deckCanvas(9)) }), blueLight: GLOW(0.5, 1.6, 3.2), goldLight: GLOW(2.6, 0.5, 0.3),
 };
 
 // ---------- Bauhilfen ----------
@@ -460,8 +472,8 @@ export function buildStation() {
   const g = new THREE.Group(), r = rng(77); UVS = 26;
   const cyl = (rt, rb, h, seg = 24) => new THREE.CylinderGeometry(rt, rb, h, seg);
   part(g, cyl(16, 16, 90), MATS.cap); part(g, cyl(22, 22, 14), MATS.capLight, 0, 26, 0); part(g, cyl(22, 22, 14), MATS.capLight, 0, -26, 0); part(g, cyl(9, 16, 16), MATS.capLight, 0, 53, 0); part(g, cyl(16, 7, 22), MATS.capDark, 0, -56, 0);
-  part(g, cyl(22.4, 22.4, 1.2), MATS.gold, 0, 33.4, 0); part(g, cyl(22.4, 22.4, 1.2), MATS.gold, 0, -33.4, 0); part(g, cyl(16.3, 16.3, 2.4), MATS.windows, 0, 8, 0); part(g, cyl(16.3, 16.3, 1.6), MATS.windows, 0, -10, 0);
-  for (const [y, R, t] of [[0, 92, 9], [0, 60, 4]]) { part(g, new THREE.TorusGeometry(R, t, 10, 56).rotateX(Math.PI / 2), MATS.cap, 0, y, 0); part(g, new THREE.TorusGeometry(R + t * 0.72, t * 0.2, 6, 56).rotateX(Math.PI / 2), MATS.windows, 0, y, 0); part(g, new THREE.TorusGeometry(R, t * 1.04, 4, 56).rotateX(Math.PI / 2), MATS.gold, 0, y + t * 0.72, 0, 0, 0, 0, 1, 0.12, 1); }
+  part(g, cyl(22.4, 22.4, 1.2), MATS.gold, 0, 33.4, 0); part(g, cyl(22.4, 22.4, 1.2), MATS.gold, 0, -33.4, 0); part(g, cyl(16.3, 16.3, 2.4), MATS.deck, 0, 8, 0); part(g, cyl(16.3, 16.3, 1.6), MATS.deck, 0, -10, 0);
+  for (const [y, R, t] of [[0, 92, 9], [0, 60, 4]]) { part(g, new THREE.TorusGeometry(R, t, 10, 56).rotateX(Math.PI / 2), MATS.cap, 0, y, 0); part(g, new THREE.TorusGeometry(R + t * 0.72, t * 0.2, 6, 56).rotateX(Math.PI / 2), MATS.deck, 0, y, 0); part(g, new THREE.TorusGeometry(R, t * 1.04, 4, 56).rotateX(Math.PI / 2), MATS.gold, 0, y + t * 0.72, 0, 0, 0, 0, 1, 0.12, 1); }
   for (let i = 0; i < 6; i++) { const a = i * 1.047; part(g, box(4, 4, 78), MATS.capDark, Math.cos(a) * 53, 0, Math.sin(a) * 53, 0, -a + 1.571, 0); part(g, box(9, 7, 12), MATS.capLight, Math.cos(a) * 92, 8, Math.sin(a) * 92, 0, -a + 1.571, 0); }
   for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785, x = Math.cos(a), z = Math.sin(a); part(g, box(2, 2, 50), MATS.metal, x * 40, -46, z * 40, 0, -a + 1.571, 0); const w = new THREE.Group(); w.position.set(x * 86, -46, z * 86); w.rotation.y = -a; solarWing(w, 0, 0, 0, 52, 22, 0.5); w.updateMatrix(); for (const c of [...w.children]) { c.applyMatrix4(w.matrix); g.add(c); } }
   part(g, cyl(1.2, 1.2, 60, 8), MATS.metal, 0, 90, 0); part(g, new THREE.SphereGeometry(2.2, 8, 6), MATS.eye, 0, 121, 0); for (const y of [74, 86, 98]) part(g, box(14, 0.6, 0.6), MATS.metal, 0, y, 0);

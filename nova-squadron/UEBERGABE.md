@@ -123,3 +123,12 @@ Das alte Cloud-System ist weg. Verloren sind: die ursprünglichen Fotos aus den 
 - `werkzeuge/tests/steuerung.cjs <Adresse> pc|tablet|handy|handyquer [Bildordner]` prüft Steuerung und Pausemenü mit echten Eingaben. Regel (Marvin, 23.12.2026): Am PC steuert nur die Tastatur, die Maus schießt nur. Pause (Esc oder Pauseknopf) zeigt Steuerung und alle Einstellungen.
 - `werkzeuge/tests/gefecht.cjs <Adresse> 1 2 … | wellen`: ein einfacher Pilot spielt selbst und misst Dauer und Abstände. Regel (Marvin, 24.12.2026): keine Begleiter von Anfang an (nur als Upgrade im Wellen-Gefecht), Gegner starten weit vorn (rund 850 bis 1150) und halten Abstand.
 - `werkzeuge/tests/bildpunkte.cjs <Adresse> 0 1 2 …` sucht ungültige Bildpunkte. Nach jeder Änderung an Shadern laufen lassen: Ein einziger ungültiger Punkt wird auf echten Grafikkarten zu einem schwarzen Rechteck über dem Schiff (Fehler vom 23.12.2026). Regel: Die Basis von `pow()` nie negativ werden lassen.
+
+## Stand 24.12.2026 (abends): Zusatzgrafik
+
+- `src/grafik.js`: Lichtblitze (`Lichter`, feste Zahl: Hoch 3, Mittel 2, Niedrig 0), Schatten um Marc (`Schatten`, nur Hoch), Schildwelle (`Schilde`), Druckwelle im Bild (`Druck`, rechnet im `HeatShader` mit), Planeten mit Wolken und Nachtlichtern (`planetMat`), zweite Sternebene (`Sterne`), feste Leuchtfarbe je Gegnerart (`ART`).
+- `src/verdeckung.js` ist erzeugt: nach Änderungen an `assets/models` `node werkzeuge/verdeckung-berechnen.cjs` ausführen, sonst fehlt die Verdunklung in Fugen (kein Fehler, nur flacher). `assets/planet_extra.jpg` kommt aus `werkzeuge/planet-karte.py`.
+- Aufladen vor schweren Schüssen (`aufladen`) ist nur Anzeige, der Schusszeitpunkt hängt allein an `e.cd`.
+- Einstellungen „Wackeln“ (`set.shake`) und „Starke Blitze“ (`set.blitz`); Vorgabe aus, wenn das Gerät reduzierte Bewegung wünscht.
+- Prüfen: `werkzeuge/tests/grafik.cjs <Adresse> low medium high`, Bildvergleich `werkzeuge/tests/vorher-nachher.cjs <Adresse> <Bildvorsatz>`.
+- Vorschau statt Live: `VORSCHAU=1 bash werkzeuge/deploy-netlify.sh` lädt auf eine eigene Adresse, die Live-Seite bleibt unverändert. Neue Grafik erst nach Marvins Test live stellen.

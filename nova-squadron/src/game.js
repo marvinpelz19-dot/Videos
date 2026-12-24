@@ -9,9 +9,11 @@ import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/addons/libs/meshopt_decoder.module.js';
 import { KTX2Loader } from '../vendor/addons/loaders/KTX2Loader.js';
 import { WEAPONS, UPGRADES, SHIPS, ENEMIES, ENVS, MISSIONS, ENDLESS, wavePhase, RUN_UPS, BOSS_UPS } from './data.js';
-import { MATS, ROCK_MATS, buildPlayerShip, buildEnemy, buildCapital, buildAsteroidGeos, buildStation, buildSatellite } from './ships.js';
+import { MATS, tHullWin, ROCK_MATS, buildPlayerShip, buildEnemy, buildCapital, buildAsteroidGeos, buildStation, buildSatellite } from './ships.js';
 import { Blast } from './blast.js';
 import { FX, MissileMesh, PlumeMesh } from './fx.js';
+import { Lichter, Schilde, Druck, Sterne, Schatten, planetMat, ART, artVon, faerbe, enden, verdeckung } from './grafik.js';
+import { AO } from './verdeckung.js';
 import { sfx, initAudio, startMusic, setIntensity, setScene, musicInfo, klangInfo, audioState, applyAudioState, suspendAudio } from './audio.js';
 import { createUI } from './ui.js';
 
@@ -23,7 +25,7 @@ const t1 = V(), t2 = V(), t3 = V(), t4 = V(), UP = V(0, 1, 0);
 
 // ---------- Spielstand ----------
 const SAVE_KEY = 'nova-squadron-save-v1';
-const save = { seenIntro: false, credits: 0, up: {}, done: {}, ship: 'pfeil', bestWave: 0, bestScore: 0, set: { pace: 0.88, quality: 'high', sound: true, music: true, invertY: false, autofire: null } };
+const save = { seenIntro: false, credits: 0, up: {}, done: {}, ship: 'pfeil', bestWave: 0, bestScore: 0, set: { pace: 0.88, quality: 'high', sound: true, music: true, invertY: false, autofire: null, shake: null, blitz: null } };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) { Object.assign(save, s, { set: { ...save.set, ...(s.set || {}) } }); } } catch { /* ohne Speicher spielbar */ }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* egal */ } };
 const up = (id) => (save.up[id] || 0) + (G.run?.up[id] || 0);   // Hangar-Upgrades plus Upgrades des laufenden Wellen-Gefechts
@@ -37,6 +39,7 @@ const weaponOpen = (i) => !!WEAPONS[i] && (G.run ? G.run.weapons.has(i) : G.miss
 let lastFly = 0;
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (save.set.autofire === null) save.set.autofire = isTouch;
+{ const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches; for (const k of ['shake', 'blitz']) if (typeof save.set[k] !== 'boolean') save.set[k] = !ruhig; }
 if (isTouch && !localStorage.getItem?.(SAVE_KEY)) save.set.quality = 'medium';
 audioState.sound = save.set.sound; audioState.music = save.set.music;
 
@@ -49,12 +52,14 @@ const camera = new THREE.PerspectiveCamera(62, 1, 1, 16000);
 const hemi = new THREE.HemisphereLight(0x8899bb, 0x221122, 0.9); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 3.2); scene.add(sun);
 const fill = new THREE.DirectionalLight(0xbfd4ff, 0.9); scene.add(fill);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const licht = new Lichter(scene), schatten = new Schatten(scene, sun), schilde = new Schilde(scene), druck = new Druck();
 const rim = new THREE.DirectionalLight(0x9fc4ff, 2.4); scene.add(rim);    // Konturlicht von vorn oben: zeichnet die Silhouetten nach
 const pmrem = new THREE.PMREMGenerator(renderer), envCache = {};   // Aufhelllicht von der Kamera her
-let composer = null, bloom = null, heat = null;
-const HeatShader = { uniforms: { tDiffuse: { value: null }, c: { value: new THREE.Vector2(0.5, 0.5) }, k: { value: 0 }, time: { value: 0 }, asp: { value: 1 } },
+let sterne = null, composer = null, bloom = null, heat = null;
+const HeatShader = { uniforms: { tDiffuse: { value: null }, c: { value: new THREE.Vector2(0.5, 0.5) }, k: { value: 0 }, time: { value: 0 }, asp: { value: 1 }, w0: { value: new THREE.Vector4() }, w1: { value: new THREE.Vector4() } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: 'uniform sampler2D tDiffuse; uniform vec2 c; uniform float k,time,asp; varying vec2 vUv; void main(){ vec2 d=(vUv-c)*vec2(asp,1.25); float m=smoothstep(0.15,0.0,length(d))*k; vec2 o=vec2(sin(vUv.y*150.0+time*31.0)+sin(vUv.y*67.0-time*23.0), cos(vUv.x*130.0+time*27.0))*0.0015*m; gl_FragColor=texture2D(tDiffuse,vUv+o); }' };
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform vec2 c; uniform float k,time,asp; uniform vec4 w0,w1; varying vec2 vUv; vec2 welle(vec4 w){ if(w.w<=0.0) return vec2(0.0); vec2 d=(vUv-w.xy)*vec2(asp,1.0); float l=length(d), q=(l-w.z)/(0.018+w.z*0.16); if(l<1e-4) return vec2(0.0); return d/l*vec2(1.0/asp,1.0)*exp(-q*q)*w.w; } void main(){ vec2 d=(vUv-c)*vec2(asp,1.25); float m=smoothstep(0.15,0.0,length(d))*k; vec2 o=vec2(sin(vUv.y*150.0+time*31.0)+sin(vUv.y*67.0-time*23.0), cos(vUv.x*130.0+time*27.0))*0.0015*m; o-=welle(w0)+welle(w1); gl_FragColor=texture2D(tDiffuse,vUv+o); }' };
 const hudCv = document.getElementById('marks'), hc = hudCv.getContext('2d');
 let W = innerWidth, H = innerHeight, DPR = 1;
 // Bildschärfe passt sich dem Gerät an: ruckelt es, sinkt die Auflösung in kleinen Schritten; läuft es lange glatt, steigt sie wieder
@@ -63,11 +68,11 @@ const basePR = () => Math.min(devicePixelRatio || 1, save.set.quality === 'high'
 function applyPR() { const v = Math.max(0.6, basePR() * AQ.k); renderer.setPixelRatio(v); renderer.setSize(W, H, false); composer?.setPixelRatio(v); }
 function adapt(raw) {
   if (raw > 0.2 || document.hidden || AQ.off) return; AQ.ms += (raw * 1000 - AQ.ms) * 0.06;
-  if (AQ.ms > 21) { AQ.good = 0; AQ.bad += raw; if (AQ.bad > 1.2 && AQ.k > 0.56) { AQ.cap = AQ.k - 0.06; AQ.k = Math.max(0.55, AQ.k * 0.86); AQ.bad = 0; AQ.ms = 17; applyPR(); } }
+  if (AQ.ms > 21) { AQ.good = 0; AQ.bad += raw; if (AQ.bad > 1.2 && AQ.k > 0.56) { AQ.cap = AQ.k - 0.06; AQ.k = Math.max(0.55, AQ.k * 0.86); AQ.bad = 0; AQ.ms = 17; applyPR(); if (AQ.k < 0.7) schatten.sparen(true); } }
   else { AQ.bad = Math.max(0, AQ.bad - raw); if (AQ.ms < 17.6 && AQ.k < AQ.cap - 0.01) { AQ.good += raw; if (AQ.good > 12) { AQ.good = 0; AQ.k = Math.min(AQ.cap, AQ.k * 1.08); applyPR(); } } }
 }
 function setupQuality() {
-  const q = save.set.quality; AQ.k = AQ.cap = 1; AQ.bad = AQ.good = 0;
+  const q = save.set.quality; AQ.k = AQ.cap = 1; AQ.bad = AQ.good = 0; licht.setze(q === 'low' ? 0 : q === 'medium' ? 2 : 3); schatten.setze(q === 'high'); schatten.sparen(false); if (sterne) sterne.m.visible = q !== 'low';
   renderer.setPixelRatio(basePR());
   if (q === 'low') { composer?.dispose(); composer = null; heat = null; } else {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: q !== 'high' ? 0 : renderer.getPixelRatio() < 1.5 ? 4 : 2 });   // Stufe „Hoch“: Mehrfachabtastung für glatte Kanten
@@ -94,13 +99,15 @@ function tex(name) {
   return texCache[name];
 }
 const skyMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false });
-skyMat.color.setRGB(0.62, 0.62, 0.62);
+const SKY = 0.54; skyMat.color.setScalar(SKY);   // Hintergrund ruhiger und dunkler als das Geschehen
 const sky = new THREE.Mesh(new THREE.SphereGeometry(8000, 48, 24), skyMat); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 const far = new THREE.Group(); scene.add(far);       // Planet, Sonne: folgen der Kamera (unendlich weit weg)
 const world = new THREE.Group(); scene.add(world);   // alles, was pro Mission neu entsteht
-const fx = new FX(scene, save.set.quality), missileMesh = new MissileMesh(scene), blast = new Blast(scene, save.set.quality, globalThis.NOVA_ASSETS?.fx_atlas || './assets/fx_atlas.jpg'), plume = new PlumeMesh(scene);
+const fx = new FX(scene, save.set.quality), missileMesh = new MissileMesh(scene), blast = new Blast(scene, save.set.quality, globalThis.NOVA_ASSETS?.fx_atlas || './assets/fx_atlas.jpg'), plume = new PlumeMesh(scene); sterne = new Sterne(scene);
+{ const f = fx.flash.bind(fx); fx.flash = (pos, size, c, dur) => (save.set.blitz ? f(pos, size, c, dur) : f(pos, Math.min(size, 40), c.map((v) => v * 0.35), dur)); }   // Schalter „Starke Blitze“
 // Explosion: Blitz, Druckring, wenige heiße Funken, dazu Feuerball, Feuerring, Rauch und Trümmer aus blast.js
 function explode(pos, size = 1, tint = [1, 0.55, 0.2], inherit, o = {}) {
+  licht.zeige(pos, [tint[0] + 0.4, tint[1] + 0.25, tint[2] + 0.1], Math.min(60000, 9000 * size), 0.45 + size * 0.1, 130 + size * 70); if (size >= 2) druck.neu(pos, 40 * size + 20, 0.7 + size * 0.06);
   fx.flash(pos, 13 * size + 9, [1.7, 1.4, 1.0], 0.14 + size * 0.02); if (o.ring) { fx.shock(pos, 34 * size, [tint[0] * 1.1, tint[1] * 1.2, tint[2] * 1.5 + 0.25], 0.9 + size * 0.12); }
   fx.burst(pos, Math.min(46, 9 + size * 8) | 0, 85 * Math.sqrt(size) + 30, 0.75 + size * 0.12, 0.34 + size * 0.07, 4.2, 2.5, 1.0, inherit);
   blast.explode(pos, size, inherit, { plasma: tint[2] > tint[0] * 1.2 ? 1 : 0, ...o });
@@ -119,17 +126,18 @@ const panelTex = (() => {
   };
   cut(0, 0, N, N, 7); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 })();
-function enrich(m, { tex: dt, rep, amt, rimCol, tri = true }) {
+function enrich(m, { tex: dt, rep, amt, rimCol, tri = true, win = 0 }) {
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { dMap: { value: dt }, dRep: { value: rep }, dAmt: { value: amt }, rimC: { value: new THREE.Color(...rimCol) } });
-    sh.vertexShader = 'varying vec3 vOP; varying vec3 vON;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP=position; vON=normal;');
-    sh.fragmentShader = 'uniform sampler2D dMap; uniform float dRep, dAmt; uniform vec3 rimC; varying vec3 vOP; varying vec3 vON;\n' + sh.fragmentShader
+    Object.assign(sh.uniforms, { dMap: { value: dt }, dRep: { value: rep }, dAmt: { value: amt }, rimC: { value: new THREE.Color(...rimCol) }, wMap: { value: tHullWin }, wRep: { value: win } });
+    sh.vertexShader = 'attribute float aOcc; varying float vOcc; varying vec3 vOP; varying vec3 vON;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP=position; vON=normal; vOcc=aOcc;');
+    sh.fragmentShader = 'uniform sampler2D dMap; uniform float dRep, dAmt; uniform vec3 rimC; uniform sampler2D wMap; uniform float wRep; varying float vOcc; varying vec3 vOP; varying vec3 vON;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         float dK=1.0-smoothstep(150.0,260.0,vViewPosition.z); vec3 dp=vOP*dRep, dgx=dFdx(dp), dgy=dFdy(dp);      // nur in der Nähe, ein Texturzugriff entlang der Hauptrichtung
         if(dK>0.0){ vec3 an=abs(vON); float dv=an.x>an.y&&an.x>an.z?textureGrad(dMap,dp.zy,dgx.zy,dgy.zy).g:an.y>an.z?textureGrad(dMap,dp.xz,dgx.xz,dgy.xz).g:textureGrad(dMap,dp.xy,dgx.xy,dgy.xy).g; diffuseColor.rgb*=1.0+(dv-${tri ? '0.5' : '0.07'})*dAmt*dK; }`)
-      .replace('#include <opaque_fragment>', 'float rimK=1.0-saturate(dot(nonPerturbedNormal,normalize(vViewPosition))); outgoingLight+=rimC*rimK*rimK*rimK*(0.25+0.75*saturate(nonPerturbedNormal.y*0.5+0.5));\n#include <opaque_fragment>');
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n { float ao=1.0-vOcc; reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao; reflectedLight.directDiffuse*=mix(1.0,ao,0.5); reflectedLight.directSpecular*=mix(1.0,ao,0.7); }')   // Fugen und Nischen dunkler
+      .replace('#include <opaque_fragment>', (win ? `{ vec3 wp=vOP*wRep, an=abs(vON); if(an.y<0.55){ vec2 wu=an.x>an.z?wp.zy:wp.xy; vec3 wc=texture2D(wMap,wu).rgb; outgoingLight+=wc*wc*vec3(3.4,2.8,2.2)*smoothstep(0.55,0.35,an.y)*(1.0-0.7*vOcc); } }\n` : '') + 'float rimK=1.0-saturate(dot(nonPerturbedNormal,normalize(vViewPosition))); outgoingLight+=rimC*rimK*rimK*rimK*(0.25+0.75*saturate(nonPerturbedNormal.y*0.5+0.5));\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'fein' + tri; m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => 'fein' + tri + !!win; m.needsUpdate = true; return m;
 }
 for (const m of ROCK_MATS) enrich(m, { tex: tex('tex_rock'), rep: 1.5, amt: 1.8, rimCol: [0.16, 0.2, 0.3], tri: false });
 blast.chipMat.map = tex('tex_rock');
@@ -144,11 +152,10 @@ function glowSprite(c, size) {
 let curSky = '', menuBase = 0;
 function buildEnv(env) {
   far.clear(); curSky = env.sky; scene.environment = envCache[env.sky] || null; scene.environmentIntensity = 0.85; const t = tex(env.sky); t.wrapS = THREE.MirroredRepeatWrapping; t.repeat.x = 2; skyMat.map = t; skyMat.needsUpdate = true;
-  const sd = V(...env.sun).normalize(); menuBase = Math.atan2(-sd.x, -sd.z) + 0.5; sun.position.copy(sd); sun.color.setRGB(...env.sunCol); hemi.color.setHex(env.ambient); hemi.color.multiplyScalar(2.2);
+  const sd = V(...env.sun).normalize(); menuBase = Math.atan2(-sd.x, -sd.z) + 0.5; schatten.dir.copy(sd); schatten.frei(); sun.color.setRGB(...env.sunCol); hemi.color.setHex(env.ambient); hemi.color.multiplyScalar(2.2);
   const s1 = glowSprite(env.sunCol.map((v) => v * 5), 1100); s1.position.copy(sd).multiplyScalar(7000); far.add(s1);
   const s2 = glowSprite(env.sunCol.map((v) => v * 0.35), 4200); s2.position.copy(s1.position); far.add(s2);
-  const R = env.planetSize * 2600, pm = new THREE.MeshStandardMaterial({ map: tex(env.planet), roughness: 1, metalness: 0 });
-  if (env.glow) { pm.emissiveMap = tex(env.planet); pm.emissive.setRGB(1.6, 0.9, 0.5); }
+  const ex = tex('planet_extra'); ex.colorSpace = THREE.NoColorSpace; ex.wrapS = THREE.RepeatWrapping; const R = env.planetSize * 2600, pm = planetMat(tex(env.planet), ex, env, sd);
   const planet = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 40), pm); planet.position.set(...env.planetPos).normalize().multiplyScalar(5600); planet.rotation.set(0.3, rand(6), 0.2); far.add(planet);
   const am = atmoMat(env.atmo); am.uniforms.sunDir.value.copy(sd); const atmo = new THREE.Mesh(new THREE.SphereGeometry(R * 1.035, 64, 40), am); atmo.position.copy(planet.position); far.add(atmo);
   far.userData.planet = planet;
@@ -156,7 +163,7 @@ function buildEnv(env) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(R * 1.3, R * 2.3, 128, 1), new THREE.ShaderMaterial({
       uniforms: { a: { value: R * 1.3 }, b: { value: R * 2.3 } }, transparent: true, side: THREE.DoubleSide, depthWrite: false,
       vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: 'uniform float a; uniform float b; varying vec3 vP; void main(){ float r=(length(vP.xy)-a)/(b-a); float k=(0.55+0.45*sin(r*70.0))*(0.6+0.4*sin(r*19.0+1.3))*smoothstep(0.0,0.04,r)*smoothstep(1.0,0.9,r); gl_FragColor=vec4(vec3(0.95,0.82,0.66)*k*0.9,k*0.85); }',
+      fragmentShader: 'uniform float a; uniform float b; varying vec3 vP; void main(){ float r=(length(vP.xy)-a)/(b-a); float k=(0.55+0.45*sin(r*70.0))*(0.6+0.4*sin(r*19.0+1.3))*smoothstep(0.0,0.04,r)*smoothstep(1.0,0.9,r); gl_FragColor=vec4(vec3(0.95,0.82,0.66)*k*0.6,k*0.85); }',
     }));
     ring.position.copy(planet.position); ring.rotation.set(1.25, 0.3, 0); far.add(ring);
   }
@@ -219,6 +226,7 @@ function addEnt(kind, pos, o = {}) {
   const d = ENEMIES[kind] || {};
   const e = { kind, team: 1, pos: pos.clone(), dir: V(0, 0, 1), vel: V(), speed: d.speed || 0, turn: d.turn || 0, hp: d.hp || 1, maxHp: d.hp || 1, r: d.r || 5, def: d, alive: true, state: 'attack', timer: 0, cd: rand(0.5, 2), bank: 0, objective: false, fighter: !!d.speed && !d.static, tgt: null, flashT: 0, ...o };
   if (!e.mesh) { const v = kind === 'drone' ? ['drone', 'drone2', 'drone3'] : kind === 'inter' ? ['inter', 'inter2'] : [kind]; const vn = v[(Math.random() * v.length) | 0]; e.mesh = detailShip(buildEnemy(vn), vn); }   // mehrere Rumpfformen je Typ
+  if (e.team === 1) faerbe(e.mesh, kind);
   if (e.team === 1 && e.fighter && !d.big) { e.mesh.scale.setScalar(1.3); e.r *= 1.25; }   // Gegner größer als die eigenen Jäger
   e.mesh.position.copy(e.pos); world.add(e.mesh); G.ents.push(e);
   e.br = e.r; if (SOLID.has(kind)) { e.mesh.updateWorldMatrix(true, true); e.br = kind === 'rock' ? e.r * 1.3 : box3.setFromObject(e.mesh).getBoundingSphere(sph3).radius; }   // Umkreis für die Kollision
@@ -286,10 +294,11 @@ const modelUrl = (n) => globalThis.NOVA_MODELS?.[n] || `./assets/models/${n}.glb
 const basisMgr = new THREE.LoadingManager(); basisMgr.setURLModifier((u) => globalThis.NOVA_BASIS?.[u.split('/').pop()] || u);
 const ktx2 = new KTX2Loader(basisMgr).setTranscoderPath('./vendor/addons/libs/basis/').detectSupport(renderer);
 function loadModel(n, done) { new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2).load(modelUrl(n), (g) => { let m = null; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh && !m) m = o; }); if (m) done(m); }, undefined, () => {}); }
-if (save.set.quality !== 'low') for (const n of MODEL_NAMES.rock) loadModel(n, (m) => { const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); geo.center(); geo.computeBoundingSphere(); const k = 1.12 / geo.boundingSphere.radius; geo.scale(k, k, k); geo.computeBoundingSphere(); m.material.envMapIntensity = 0.6; enrich(m.material, { tex: tex('tex_rock'), rep: 1.5, amt: 2.6, rimCol: [0.16, 0.2, 0.3], tri: false }); warm.push(m.material); const rm = { geo, mat: m.material, lo: null }; rockModels.push(rm); loadModel(n + '_lo', (l) => { const g = l.geometry.clone(); g.applyMatrix4(l.matrixWorld); g.center(); g.computeBoundingSphere(); const kk = 1.12 / g.boundingSphere.radius; g.scale(kk, kk, kk); g.computeBoundingSphere(); rm.lo = g; }); });
+if (save.set.quality !== 'low') for (const n of MODEL_NAMES.rock) loadModel(n, (m) => { const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); geo.center(); geo.computeBoundingSphere(); const k = 1.12 / geo.boundingSphere.radius; geo.scale(k, k, k); geo.computeBoundingSphere(); verdeckung(geo, AO[n], 0.35); m.material.envMapIntensity = 0.6; enrich(m.material, { tex: tex('tex_rock'), rep: 1.5, amt: 2.6, rimCol: [0.16, 0.2, 0.3], tri: false }); warm.push(m.material); const rm = { id: n, geo, mat: m.material, lo: null }; rockModels.push(rm); loadModel(n + '_lo', (l) => { const g = l.geometry.clone(); g.applyMatrix4(l.matrixWorld); g.center(); g.computeBoundingSphere(); const kk = 1.12 / g.boundingSphere.radius; g.scale(kk, kk, kk); g.computeBoundingSphere(); rm.lo = g; }); });
 // Detailmodelle für Schiffe und Stationen: das Modell ersetzt den Rumpf; leuchtende Teile (Triebwerke, Augen), Kanonen- und Düsenpunkte des eingebauten Modells bleiben
 const DETAIL = { pfeil: [0, 1], wespe: [0, 1], bastion: [0, 1], drone: [0, 1], drone2: [0, 1], drone3: [0, 1], inter: [0, 1], inter2: [0, 1], bomber: [0, 1], ace: [0, 1], kami: [0, 0], hauler: [0, 1], corvette: [0, 1], jammer: [0, 1], transport: [0, 1], buoy: [0, 0], sat: [0, 0], station: [0, 0] };   // [Drehung um X, Vierteldrehungen um Y]
 const detailModels = {};
+const FENSTER = { station: 3.4, corvette: 2.4, hauler: 2.6, transport: 2.6 };   // Kacheln der Fensterkarte über die Schiffslänge
 function detailShip(g, id) {
   const m = detailModels[id]; if (!m || !g || g.userData.detailed) return g; g.userData.detailed = true;
   const ob = new THREE.Box3().setFromObject(g), os = ob.getSize(new THREE.Vector3()), oc = ob.getCenter(new THREE.Vector3());
@@ -298,9 +307,9 @@ function detailShip(g, id) {
 }
 const orient = (m, id) => { const geo = m.geometry.clone(), [rx, ry] = DETAIL[id]; geo.applyMatrix4(m.matrixWorld); if (rx) geo.rotateX(rx * Math.PI / 2); if (ry) geo.rotateY(ry * Math.PI / 2); geo.center(); geo.computeBoundingBox(); return geo; };
 if (save.set.quality !== 'low') for (const id of Object.keys(DETAIL)) loadModel(id, (m) => {
-  const geo = orient(m, id), s = geo.boundingBox.getSize(new THREE.Vector3());
+  const geo = orient(m, id); verdeckung(geo, AO[id], ['pfeil', 'wespe', 'bastion', 'station', 'transport', 'sat'].includes(id) ? 0.85 : 0.55); const s = geo.boundingBox.getSize(new THREE.Vector3());
   const mt = m.material; mt.envMapIntensity = 1; mt.metalness = Math.min(mt.metalness, 0.45); if (mt.map) { mt.emissiveMap = mt.map; mt.emissive.setScalar(['pfeil', 'wespe', 'bastion', 'transport', 'station', 'sat'].includes(id) ? 0.1 : 0.3); }   // dunkle Gegnerrümpfe bleiben vor dem Sternenhimmel erkennbar
-  enrich(mt, { tex: panelTex, rep: (id === 'station' ? 9 : ['corvette', 'transport', 'hauler'].includes(id) ? 5 : 2.6) / Math.max(s.x, s.y, s.z), amt: 0.75, rimCol: id === 'station' ? [0.05, 0.07, 0.11] : ['pfeil', 'wespe', 'bastion', 'transport', 'station', 'sat'].includes(id) ? [0.3, 0.42, 0.62] : [0.62, 0.3, 0.24] }); warm.push(mt);
+  enrich(mt, { tex: panelTex, rep: (id === 'station' ? 9 : ['corvette', 'transport', 'hauler'].includes(id) ? 5 : 2.6) / Math.max(s.x, s.y, s.z), amt: 0.75, rimCol: id === 'station' ? [0.05, 0.07, 0.11] : ['pfeil', 'wespe', 'bastion', 'transport', 'station', 'sat'].includes(id) ? [0.3, 0.42, 0.62] : artVon(id) ? artVon(id).map((v) => 0.1 + v * 0.17) : [0.62, 0.3, 0.24], win: FENSTER[id] ? FENSTER[id] / Math.max(s.x, s.y, s.z) : 0 }); warm.push(mt);
   detailModels[id] = { geo, mat: mt, max: Math.max(s.x, s.y, s.z), lo: null }; loadModel(id + '_lo', (l) => { detailModels[id].lo = orient(l, id); });   // vereinfachte Fassung für die Ferne
   if (P.inner && P.def?.id === id) detailShip(P.inner, id); for (const ch of showcase.children) if (save.ship === id) detailShip(ch, id);
 });
@@ -308,15 +317,45 @@ function addRock(p, r, gen = 0) {
   const i = (Math.random() * 1000) | 0, rm = rockModels.length ? rockModels[i % rockModels.length] : null, mesh = new THREE.Mesh(rm ? rm.geo : rockGeos[i % rockGeos.length], rm ? rm.mat : ROCK_MATS[i % 3]); mesh.scale.setScalar(r); mesh.rotation.set(rand(6), rand(6), rand(6)); if (rm) mesh.userData.rm = rm;
   const e = addEnt('rock', p, { team: 2, mesh, r: r * 0.9, hp: r * 4, maxHp: r * 4, def: { credit: 8, score: 20, name: 'Asteroid' }, fighter: false, gen }); e.spinAx = randUnit(V()); e.spin = rand(0.03, 0.22) * (1 + gen); randUnit(e.vel).multiplyScalar(rand(3, 15)); e.vel.y *= 0.3; return e;
 }
+// Positionslichter: Anbaupunkte einmal je Modell suchen, dann als Leuchtpunkte zeichnen. Gegner blinken in ihrer Farbe, Stationen und Frachter mit Warnlichtern
+const R6 = Array.from({ length: 6 }, (_, i) => [Math.cos(i * 1.047), 0, Math.sin(i * 1.047)]);
+const PORTS = { station: [[0, 1, 0], [0, -1, 0], ...R6], sat: [[1, 0, 0], [-1, 0, 0]], big: [[1, 0.1, 0], [-1, 0.1, 0], [0.05, 1, 0.05], [0.05, 1, -0.6], [0, 0, 1], [0, 0.4, -1]], klein: [[1, 0, -0.1], [-1, 0, -0.1]] };
+const EIGEN = [0.38, 1.0, 2.75], WARN = [3.4, 0.25, 0.15], GRUEN = [0.2, 2.6, 0.7], WEISS = [2.4, 2.5, 2.7];
+function positionslichter(e, d2) {
+  const lod = e.mesh.userData.lod; if (!lod || d2 > 1500 * 1500) return; const m = lod.userData.m, gross = e.kind === 'station' || e.kind === 'sat' ? e.kind : e.def.big || e.kind === 'hauler' || e.kind === 'transport' ? 'big' : 'klein';
+  if (gross === 'klein' && d2 > 600 * 600) return; const pts = (m.ports ||= enden(m.geo, PORTS[gross])), k = lod.scale.x, sc = e.mesh.scale.x, T = performance.now() / 1000, art = ART[e.kind], heil = e.hp / e.maxHp, w = gross === 'station' ? 1.5 : gross === 'big' ? 0.8 : gross === 'sat' ? 0.4 : e.r * 0.05; e.ph ??= Math.random();
+  if (e.kind === 'transport' || e.kind === 'station' || e.kind === 'sat' || heil > 0.6 || Math.random() < 0.55) for (let i = 0; i < pts.length; i++) {   // beschädigt: flackert
+    const t = (T * (gross === 'station' ? 0.55 : 0.9) + e.ph + (gross === 'station' ? (i % 2) * 0.5 : gross === 'big' ? i * 0.17 : 0)) % 1, an = t < 0.16 ? 1 : t < 0.26 ? (0.26 - t) * 10 : 0, c = art || (gross === 'big' ? (i === 0 ? GRUEN : i === 1 ? WARN : WEISS) : i < 2 && gross === 'station' ? WARN : i % 2 ? WARN : WEISS), b = 0.22 + an * 1.1;
+    t3.copy(pts[i]).multiplyScalar(k * 1.012).add(lod.position).multiplyScalar(sc).applyQuaternion(e.mesh.quaternion).add(e.pos); fx.streaks.add(t3.x, t3.y, t3.z, t3.x + 0.01, t3.y, t3.z, w * (0.75 + an * 0.9), c[0] * b, c[1] * b, c[2] * b);
+  }
+}
+// Vor schweren Schüssen lädt die Waffe sichtbar auf. Nur Anzeige, der Schusszeitpunkt bleibt unverändert
+const LADE = { bomber: [0.9, 560, [3.6, 2.0, 0.3], 1.5], jammer: [0.9, 560, [3.2, 0.6, 4.6], 1.6], turret: [0.45, 720, [0.7, 4.4, 0.6], 1.0], hauler: [0.45, 620, [0.7, 4.4, 0.6], 1.1] };
+function aufladen(e, dt, d2) {
+  if (e.kind === 'kami') { if (d2 < 500 * 500) { const d = Math.sqrt(d2), p = Math.sin(performance.now() / 1000 * (8 + 5000 / (d + 60))) > 0 ? 1 : 0.15; fx.streaks.add(e.pos.x, e.pos.y, e.pos.z, e.pos.x + 0.01, e.pos.y, e.pos.z, e.r * (0.5 + p * 0.45), 3.6 * p, 0.25 * p, 0.12 * p); } return; }
+  const L = LADE[e.kind]; if (!L) return; const an = e.cd < L[0] && d2 < L[1] * L[1] && (!e.fighter || e.state === 'attack') ? 1 - Math.max(0, e.cd) / L[0] : 0; e.lad = (e.lad || 0) + (an - (e.lad || 0)) * Math.min(1, dt * 10); if (e.lad < 0.04) return;
+  const c = L[2], k = e.lad; if (e.fighter) t3.copy(e.dir).multiplyScalar(e.r * 1.05).add(e.pos); else if (e.kind === 'turret') t3.copy(P.pos).sub(e.pos).normalize().multiplyScalar(11).addScaledVector(UP, 3 * e.upSign).add(e.pos); else t3.copy(e.pos).addScaledVector(UP, 9);
+  fx.streaks.add(t3.x, t3.y, t3.z, t3.x + 0.01, t3.y, t3.z, L[3] * (0.3 + k * 1.2) * (0.9 + 0.1 * Math.sin(G.t * 60)), c[0] * k, c[1] * k, c[2] * k);
+  for (let i = 0; i < 4; i++) { const a = G.t * 3 + i * 1.571, q = 1 - ((G.t * 2.2 + i * 0.25) % 1), R = L[3] * 5 * q + 0.6; t4.set(Math.cos(a), Math.sin(a), Math.sin(a * 1.7) * 0.4).normalize(); fx.streaks.add(t3.x + t4.x * R, t3.y + t4.y * R, t3.z + t4.z * R, t3.x + t4.x * R * 1.35, t3.y + t4.y * R * 1.35, t3.z + t4.z * R * 1.35, 0.11, c[0] * k * (1 - q), c[1] * k * (1 - q), c[2] * k * (1 - q)); }   // Energie strömt zur Mündung
+}
+// Schatten werfen nur Dinge in Marcs Nähe; empfangen dürfen alle festen Körper
+function werfen(o, an) {
+  const ud = o.userData, key = ud.lod ? 2 : 1; if (ud.wk !== key) { ud.wk = key; ud.wl = []; o.traverse((x) => { if (x.isMesh && !x.material.isMeshBasicMaterial && !x.material.isShaderMaterial) { x.receiveShadow = true; x.castShadow = false; ud.wl.push(x); } }); ud.wa = false; }
+  if (ud.wa !== an) { ud.wa = an; for (const x of ud.wl) x.castShadow = an; }
+}
+function schattenBild() {
+  if (!sun.castShadow) return; if (AQ.k > 0.78 && !sun.shadow.autoUpdate) schatten.sparen(false);
+  t1.copy(P.pos).addScaledVector(P.fwd, 95); schatten.richte(t1, 150); werfen(P.mesh, true); if (G.cap && !G.cap.dead) werfen(G.cap.mesh, true); for (const e of G.ents) werfen(e.mesh, e.pos.distanceToSquared(t1) < (230 + e.br) ** 2);
+}
 // Ab etwa 30 Bildpunkten Größe reicht das vereinfachte Modell; Jäger bekommen einen Triebwerksstrahl
-function lodAndPlume(e) {
-  const ud = e.mesh.userData, far = e.pos.distanceToSquared(camera.position) > (e.r * 45) ** 2;
+function lodAndPlume(e, dt) {
+  const ud = e.mesh.userData, d2 = e.pos.distanceToSquared(camera.position), far = d2 > (e.r * 45) ** 2; if (save.set.quality !== 'low') { if (e.kind !== 'rock') positionslichter(e, d2); if (e.team === 1) aufladen(e, dt, d2); }
   if (ud.lod) { const m = ud.lod.userData.m, g = far && m.lo ? m.lo : m.geo; if (ud.lod.geometry !== g) ud.lod.geometry = g; }
   else if (ud.rm) { const g = far && ud.rm.lo ? ud.rm.lo : ud.rm.geo; if (e.mesh.geometry !== g) e.mesh.geometry = g; }
-  if (e.fighter && !far) { t3.copy(e.dir).multiplyScalar(-e.r * 0.8).add(e.pos); const f = e.team === 1; plume.add(t3, e.mesh.quaternion, e.r * 0.13, e.r * (1 + e.speed * 0.014), f ? 2.2 : 0.3, f ? 0.6 : 0.8, f ? 0.25 : 2.2); }
+  if (e.fighter && !far) { t3.copy(e.dir).multiplyScalar(-e.r * 0.8).add(e.pos); const c = (e.team === 1 && ART[e.kind]) || EIGEN; plume.add(t3, e.mesh.quaternion, e.r * 0.13, e.r * (1 + e.speed * 0.014), c[0] * 0.8, c[1] * 0.8, c[2] * 0.8); }
 }
 function clearWorld() {
-  G.jump = G.out = 0; far.visible = true; skyMat.color.setScalar(0.62); G.wave = null; waveRing.visible = waveShell.visible = false; for (const e of G.ents) world.remove(e.mesh); G.ents.length = 0; G.bolts.length = 0; world.clear(); G.cap = null; beam.visible = bossBeam.visible = false; sfx.beam(false);
+  G.jump = G.out = 0; far.visible = true; skyMat.color.setScalar(SKY); G.wave = null; waveRing.visible = waveShell.visible = false; for (const e of G.ents) world.remove(e.mesh); G.ents.length = 0; G.bolts.length = 0; world.clear(); G.cap = null; beam.visible = bossBeam.visible = false; sfx.beam(false);
 }
 
 // ---------- Mission ----------
@@ -325,7 +364,7 @@ function startMission(m) {
   G.stats = { kills: 0, score: 0, credits: 0, respawns: 0, time: 0, wave: 0, convoy: 1, miles: 0 }; G.wave = null; P.stun = 0;
   const env = ENVS[m.env]; buildEnv(env);
   P.def = SHIPS.find((s) => s.id === save.ship) || SHIPS[0];
-  P.mesh = new THREE.Group(); P.inner = detailShip(buildPlayerShip(P.def.id), P.def.id); P.mesh.add(P.inner); world.add(P.mesh);
+  P.mesh = new THREE.Group(); P.inner = detailShip(buildPlayerShip(P.def.id), P.def.id); P.mesh.add(P.inner); world.add(P.mesh); { const b = box3.setFromObject(P.inner).getSize(t1); P.huelle = [b.x * 0.62, Math.max(3, b.y * 0.8), b.z * 0.62]; } schilde.aus(); druck.aus();
   P.pos.set(0, 0, 0); P.yaw = P.pitch = 0;   recalcShield(true); P.invuln = 2; P.nova = 40; P.rollT = 0; P.weapon = Math.min(P.weapon, 4);
   if (!weaponOpen(P.weapon) || m.tutorial || m.waves) P.weapon = 0;
   if (!weaponOpen(P.weapon)) P.weapon = Math.max(0, WEAPONS.findIndex((w, i) => weaponOpen(i)));
@@ -405,8 +444,9 @@ function roll(dir) { if (G.mode !== 'play' || P.rollCd > 0 || P.man || P.auto) r
 function maneuver(type) { if (G.mode !== 'play' || P.man || P.auto || P.rollT > 0 || P.manCd > 0) return; P.man = { type, t: 0, dur: type === 'loop' ? 1.7 : 1.2, base: P.quat.clone() }; P.manCd = (type === 'loop' ? 1.7 : 1.2) + 0.3; sfx.loop(); G.did[type] = true; ui.banner(type === 'loop' ? 'LOOPING' : 'WENDE', ''); }
 function setWeapon(i) { if (P.jam && P.jam.w === i) return sfx.deny(); if (weaponOpen(i) && i !== P.weapon) { P.weapon = i; sfx.click(); G.did.weapon = true; ui.weaponChanged(true); ui.toast(WEAPONS[i].name + ' · Munition ∞'); } }
 function cycleWeapon(d) { const l = WEAPONS.map((w, i) => i).filter((i) => weaponOpen(i)); if (l.length < 2) return; setWeapon(l[(l.indexOf(P.weapon) + d + l.length) % l.length]); }
+const blitz = (t) => { if (save.set.blitz) ui.flash(t); };
 function nova() {   // Nova-Welle: ein Ring aus Energie läuft vom Schiff nach außen und trifft, was er erreicht
-  if (G.mode !== 'play' || P.nova < 100) return; P.nova = 0; G.did.nova = true; sfx.nova(); G.shake = 1.6; ui.flash('nova');
+  if (G.mode !== 'play' || P.nova < 100) return; P.nova = 0; G.did.nova = true; sfx.nova(); G.shake = 1.6; blitz('nova');
   G.wave = { pos: P.pos.clone(), r: 8, max: 520 * (1 + 0.12 * up('nova')) * (1 + (G.run?.up.super || 0)), dmg: 380 * (1 + 0.35 * up('nova')), hit: new Set() };
   waveRing.quaternion.copy(P.quat); waveRing.visible = waveShell.visible = true; fx.flash(P.pos, 120, [2, 2.4, 4], 0.35);
 }
@@ -445,19 +485,21 @@ function fire(dt) {
   if (P.fireCd > 0) return; P.fireCd = 1 / (w.rate * (1 + 0.12 * up('rate'))); addHeat(w, HEAT[w.id]);
   if (w.id === 'laser') {
     for (let i = 0; i <= multi; i++) { const p = gunPos(P.gun++); aimDir.copy(aimPt).sub(p).normalize(); newBolt(p, aimDir, w.speed, 0, w.dmg * dm, w.color).chain = true; fx.flash(p, 5, w.color, 0.07); }
+    muendung(w.color, 260);
     sfx.laser();
   } else if (w.id === 'spread') {
     const n = 7 + multi * 2, p = gunPos(2).clone(); aimDir.copy(aimPt).sub(P.pos).normalize();
     for (let i = 0; i < n; i++) { const a = (i / (n - 1) - 0.5) * 0.36; t1.copy(aimDir).addScaledVector(P.right, a).addScaledVector(UP, rand(-0.03, 0.03)).normalize(); const b = newBolt(p, t1, w.speed, 0, w.dmg * dm, w.color); b.life = 1.1; b.len = 6; }
-    fx.flash(p, 12, w.color, 0.1); sfx.spread();
+    fx.flash(p, 12, w.color, 0.1); muendung(w.color, 700); sfx.spread();
   } else if (w.id === 'missile') {
     const tg = G.locks;   // nur was im Visier liegt; ohne Erfassung fliegen die Raketen geradeaus
     for (let i = 0; i < 2 + multi; i++) { const p = gunPos(i).clone(); t1.copy(P.fwd).addScaledVector(P.right, (i % 2 ? 0.25 : -0.25)).addScaledVector(UP, rand(-0.1, 0.25)).normalize(); const b = newBolt(p, t1, w.speed, 0, w.dmg * dm, w.color, 1); b.life = 4; b.w = 0.9; b.len = 4; b.target = tg.length ? tg[i % tg.length] : null; b.aoe = 16; }
-    sfx.missile();
+    muendung(w.color, 420); sfx.missile();
   } else if (w.id === 'orb') {
-    const p = gunPos(2).clone(); aimDir.copy(aimPt).sub(p).normalize(); const b = newBolt(p, aimDir, w.speed, 0, w.dmg * dm, w.color, 2); b.life = 3; b.w = 3.4; b.len = 3.4; b.r = 5; b.aoe = 60 + multi * 14; sfx.orb(); G.shake = Math.max(G.shake, 0.3);
+    const p = gunPos(2).clone(); aimDir.copy(aimPt).sub(p).normalize(); const b = newBolt(p, aimDir, w.speed, 0, w.dmg * dm, w.color, 2); b.life = 3; b.w = 3.4; b.len = 3.4; b.r = 5; b.aoe = 60 + multi * 14; muendung(w.color, 1100); sfx.orb(); G.shake = Math.max(G.shake, 0.3);
   }
 }
+const muendung = (c, s) => licht.zeige(t4.copy(P.pos).addScaledVector(P.fwd, 14).addScaledVector(UP, 4), c, s, 0.11, 70);   // Mündungsfeuer beleuchtet kurz den Bug
 function fireBeam(dt, dps) {
   const o = gunPos(2).clone(); aimDir.copy(aimPt).sub(o).normalize(); let best = 620, hit = null;
   for (const e of G.ents) {
@@ -471,7 +513,7 @@ function fireBeam(dt, dps) {
   }
   beam.visible = true; beam.position.copy(o); beam.lookAt(t2.copy(o).add(aimDir)); const wv = 0.9 + Math.sin(G.t * 60) * 0.25; beam.scale.set(wv, wv, best);
   t2.copy(o).addScaledVector(aimDir, best);
-  if (best < 620) { fx.spark(t2, 3, 40, 0.3, 1.6, 1, 2.2, 5); if (Math.random() < 0.3) fx.flash(t2, 14, [1, 2, 5], 0.1); }
+  if (best < 620) { t4.copy(t2).addScaledVector(aimDir, -8); licht.zeige(t4, [1, 2.2, 5], 900, 0.12, 90); fx.spark(t2, 3, 40, 0.3, 1.6, 1, 2.2, 5); if (Math.random() < 0.3) fx.flash(t2, 14, [1, 2, 5], 0.1); }
   if (!G.beamOn) { G.beamOn = true; sfx.beam(true); }
 }
 
@@ -496,6 +538,7 @@ function rockImpact(e, p, n, c, pow = 1) {
 }
 // Treffer am Rumpf: Funkenregen und kurzes Aufglühen genau an der Einschlagstelle
 function hullImpact(e, p, n, c) {
+  if (e.kind !== 'rock') { t4.copy(p).addScaledVector(n, 5); licht.zeige(t4, c, 240, 0.14, 60); }
   fx.flash(p, 6, [c[0] * 0.4 + 1.2, c[1] * 0.4 + 1, c[2] * 0.4 + 0.7], 0.08);
   for (let i = 0; i < 7; i++) { randUnit(vA).multiplyScalar(0.9).add(n).normalize().multiplyScalar(rand(35, 90)).addScaledVector(e.vel, 0.6); fx.streaks.spark(p, vA.x, vA.y, vA.z, rand(0.18, 0.5), rand(0.14, 0.26), 5, 3.2, 1.4, 0.04); }
   if (Math.random() < 0.35) { randUnit(vA).add(n).multiplyScalar(14).add(e.vel); blast.chunk(p, vA, rand(0.25, 0.5), [0.3, 0.3, 0.34]); }
@@ -507,8 +550,8 @@ function impact(e, from, dir, c, pow = 1) {
 }
 function damage(e, dmg, silent, cont, b) {   // b = Geschoss, das getroffen hat
   if (!e.alive || e.team === 0) return;
-  if (e.guardT > 0 && !silent) { dmg *= 0.25; fx.spark(e.pos, 3, 30, 0.3, 1.8, 0.4, 1.4, 4); }   // im Feld eines Schildträgers
-  if (e.shielded) { if (!cont || Math.random() < 0.1) { fx.spark(e.pos, 4, 30, 0.4, 2, 0.3, 2, 0.8); } return; }
+  if (e.guardT > 0 && !silent) { dmg *= 0.25; fx.spark(e.pos, 3, 30, 0.3, 1.8, 0.4, 1.4, 4); const q = e.r * 1.35; schilde.treffer(e, null, [q, q, q], b ? b.pos : P.pos, [0.35, 1.0, 2.2]); }   // im Feld eines Schildträgers
+  if (e.shielded) { if (!cont || Math.random() < 0.1) { fx.spark(e.pos, 4, 30, 0.4, 2, 0.3, 2, 0.8); const q = 22 * e.mesh.scale.x; if (e.kind === 'core') schilde.treffer(e, null, [q, q, q], b ? b.pos : P.pos, [0.4, 1.0, 2.4]); } return; }
   e.hp -= dmg; e.flashT = 0.08; G.hitT = 0.14; if (b && e.hp > 0) impact(e, b.pos, vB.copy(b.vel).normalize().clone(), b.c, clamp(b.dmg / 12, 0.6, 2));
   if (e.hp <= 0) kill(e);
 }
@@ -551,9 +594,9 @@ function chain(from, dmg) {   // Kettenblitz
 function hitPlayer(dmg, pos) {
   if (P.invuln > 0 || P.rollT > 0 || P.man || G.mode !== 'play') return;
   P.shield -= dmg * 0.6; P.regenT = 2.6; if (P.stun < 0.3) ui.toast('Treffer · Antrieb gedrosselt'); P.stun = Math.min(1, P.stun + (0.34 + dmg * 0.012) / (1 + up('stab')));   // Treffer kosten vor allem Tempo
-  G.shake = Math.max(G.shake, 0.5); sfx.shieldHit(); ui.flash('hit'); fx.spark(pos || P.pos, 8, 30, 0.4, 2, 0.5, 1.4, 3);
+  G.shake = Math.max(G.shake, 0.5); sfx.shieldHit(); ui.flash('hit'); if (pos && pos.distanceToSquared(P.pos) > 0.01) schilde.treffer(P, P.quat, P.huelle, pos, P.shield < P.maxShield * 0.3 ? [2.0, 0.5, 0.25] : [0.35, 0.95, 2.2], true); fx.spark(pos || P.pos, 8, 30, 0.4, 2, 0.5, 1.4, 3);
   if (P.shield <= 0) {   // unendlich Leben: Notsprung statt Game Over
-    G.stats.respawns++; G.combo = 0; P.shield = P.maxShield; P.invuln = 3; G.shake = 2; G.slow = 0.6; sfx.down(); ui.flash('down');
+    G.stats.respawns++; G.combo = 0; P.shield = P.maxShield; P.invuln = 3; G.shake = 2; G.slow = 0.6; sfx.down(); if (save.set.blitz) ui.flash('down');
     explode(P.pos, 2.4, [0.4, 0.9, 2]); ui.banner('NOTSCHILD GEZÜNDET', 'Schild voll · Leben ∞'); ui.comms('Charlie', 'Wuff! Wuff! (Mini übersetzt: Schild steht wieder.)');
   }
 }
@@ -611,8 +654,9 @@ function updateFighter(e, dt) {
     } else e.cd = 0.15;
   }
   if (e.team === 1 && e.hp < e.maxHp * 0.6 && Math.random() < dt * (e.def.big ? 26 : 14)) { const k = e.hp / e.maxHp, o = e.def.big ? 14 : 2; blast.puff(e.pos.x + rand(-o, o), e.pos.y + rand(-o * 0.3, o * 0.3), e.pos.z + rand(-o, o), 0, 0, 0, (e.def.big ? 9 : 4) * rand(0.7, 1.3), 0.9, k < 0.3 ? 1.1 : 0.2, 0.9, 1.5); }   // unter 60 % Rauch, unter 30 % Flammen
+  if (e.team === 1 && e.hp < e.maxHp * 0.6 && Math.random() < dt * 7) for (let i = 0; i < 5; i++) { randUnit(t3).multiplyScalar(rand(14, 40)).add(e.vel); fx.streaks.spark(e.pos, t3.x, t3.y, t3.z, rand(0.2, 0.5), rand(0.12, 0.22), 4.5, 2.6, 0.9, 0.05); }   // sprühende Funken
   if (e.team === 1 && !e.def.big) { const near = e.pos.distanceToSquared(P.pos) < 5200; if (near && !e.near && performance.now() - lastFly > 420) { lastFly = performance.now(); t3.copy(e.pos).sub(P.pos).normalize(); sfx.flyby(e.kind, clamp(t3.dot(P.right), -0.8, 0.8)); } e.near = near; }   // Vorbeiflug hörbar
-  if (e.team === 1 && (e.trailT = (e.trailT || 0) - dt) < 0) { e.trailT = 0.045; fx.p(e.pos.x - e.dir.x * 4, e.pos.y - e.dir.y * 4, e.pos.z - e.dir.z * 4, 0, 0, 0, 0.35, 2.2, e.kind === 'ace' ? 1.2 : 1.6, 0.3, e.kind === 'ace' ? 2 : 0.2); }
+  if (e.team === 1 && (e.trailT = (e.trailT || 0) - dt) < 0) { e.trailT = 0.045; const c = ART[e.kind] || ART.drone; fx.p(e.pos.x - e.dir.x * 4, e.pos.y - e.dir.y * 4, e.pos.z - e.dir.z * 4, 0, 0, 0, 0.35, 2.2, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5); }
   if (e.pos.distanceToSquared(P.pos) < (e.r + P.r) * (e.r + P.r) && e.team === 1) { hitPlayer(e.kind === 'kami' ? 28 : 18, e.pos); damage(e, 60, true); }
 }
 function updateStatic(e, dt) {
@@ -670,7 +714,7 @@ function updateCapital(dt) {
     if (Math.random() < dt * 14) { const h = c.hull[(Math.random() * c.hull.length) | 0]; t1.copy(h.c).add(randUnit(t2).multiplyScalar(h.r)); explode(t1, rand(1.5, 4)); if (Math.random() < 0.3) sfx.boom(2); }
     if (c.dying <= 0) {
       c.dead = true; world.remove(c.mesh); for (const p of c.parts) if (p.alive) { p.alive = false; world.remove(p.mesh); }
-      for (const h of c.hull) explode(h.c, 5); fx.flash(c.pos, 2600, [3, 2.4, 1.8], 1.6); fx.ring(c.pos, 1500, [1, 0.6, 0.3], 2.4); sfx.nova(); fx.shock(c.pos, 1100, [2.2, 1.3, 0.7], 3); G.shake = 3; ui.flash('nova'); bossBeam.visible = false;
+      for (const h of c.hull) explode(h.c, 5); fx.flash(c.pos, 2600, [3, 2.4, 1.8], 1.6); fx.ring(c.pos, 1500, [1, 0.6, 0.3], 2.4); sfx.nova(); fx.shock(c.pos, 1100, [2.2, 1.3, 0.7], 3); druck.neu(c.pos, 1300, 2.2); licht.zeige(c.pos, [3, 2, 1], 4e6, 1.6, 2600); G.shake = 3; blitz('nova'); bossBeam.visible = false;
     }
     return;
   }
@@ -680,6 +724,7 @@ function updateCapital(dt) {
   if (c.beamState === 0 && c.beamT < 0) { c.beamState = 1; c.beamT = 2.2; c.beamDir.copy(P.pos).addScaledVector(P.vel, 0.6).sub(c.muzzle).normalize(); sfx.warn(); ui.banner('HAUPTGESCHÜTZ!', 'Raus aus der roten Linie'); }
   else if (c.beamState === 1) { if (c.beamT > 1.1) c.beamDir.lerp(t1.copy(P.pos).sub(c.muzzle).normalize(), dt * 1.5).normalize(); if (c.beamT < 0) { c.beamState = 2; c.beamT = 1.4; sfx.nova(); G.shake = 1.5; } }
   else if (c.beamState === 2 && c.beamT < 0) { c.beamState = 0; c.beamT = rand(9, 13); }
+  if (c.beamState === 1) { const k = 1 - c.beamT / 2.2, m = t3.copy(c.muzzle).addScaledVector(c.beamDir, 34); fx.streaks.add(m.x, m.y, m.z, m.x + 0.01, m.y, m.z, 4 + 26 * k, 4 * k + 0.4, 0.5 * k, 0.25 * k); for (let i = 0; i < 10; i++) { const a = i * 0.628 + G.t, q = 1 - ((G.t * 1.6 + i * 0.37) % 1), R = 130 * q + 12; t1.set(Math.cos(a) * R, Math.sin(a) * R, Math.sin(i * 2.4) * 40 * q).add(m); t2.copy(t1).lerp(m, 0.22); fx.streaks.add(t1.x, t1.y, t1.z, t2.x, t2.y, t2.z, 0.9, 3.4 * k, 0.6 * k, 0.3 * k); } }   // Hauptgeschütz lädt sichtbar
   bossBeam.visible = c.beamState > 0;
   if (c.beamState) {
     const firing = c.beamState === 2, w = firing ? 13 + Math.sin(G.t * 50) * 3 : 0.6 + (Math.sin(G.t * 20) > 0 ? 0.5 : 0);
@@ -798,16 +843,16 @@ function jumpLines(k, t) {   // k = Stärke 0..1
 }
 function updateJump(raw) {
   if (G.jump > 0) {
-    G.jump -= raw; const k = clamp(G.jump / JUMP, 0, 1); jumpLines(Math.min(1, k * 1.6 + 0.15), JUMP - G.jump); skyMat.color.setScalar(0.62 - 0.57 * Math.min(1, k * 2)); far.visible = false;
-    if (G.jump <= 0) { G.jump = 0; far.visible = true; skyMat.color.setScalar(0.62); for (const e of G.ents) e.mesh.visible = true; if (G.cap) G.cap.mesh.visible = true; t1.copy(P.pos).addScaledVector(P.fwd, 60); fx.flash(t1, 260, [0.9, 1.2, 1.9], 0.35); fx.shock(P.pos, 90, [0.5, 0.9, 2], 0.8); G.shake = 1.1; }
+    G.jump -= raw; const k = clamp(G.jump / JUMP, 0, 1); jumpLines(Math.min(1, k * 1.6 + 0.15), JUMP - G.jump); skyMat.color.setScalar(SKY - (SKY - 0.05) * Math.min(1, k * 2)); far.visible = false;
+    if (G.jump <= 0) { G.jump = 0; far.visible = true; skyMat.color.setScalar(SKY); for (const e of G.ents) e.mesh.visible = true; if (G.cap) G.cap.mesh.visible = true; t1.copy(P.pos).addScaledVector(P.fwd, 60); fx.flash(t1, 260, [0.9, 1.2, 1.9], 0.35); fx.shock(P.pos, 90, [0.5, 0.9, 2], 0.8); G.shake = 1.1; }
   }
-  if (G.out > 0) { G.out = Math.max(0.0001, G.out - raw); const k = 1 - G.out / JUMP; jumpLines(k, k * JUMP); P.inner.position.z = k ** 5 * 900; skyMat.color.setScalar(0.62 - 0.45 * k * k); }
+  if (G.out > 0) { G.out = Math.max(0.0001, G.out - raw); const k = 1 - G.out / JUMP; jumpLines(k, k * JUMP); P.inner.position.z = k ** 5 * 900; skyMat.color.setScalar(SKY - 0.4 * k * k); }
 }
 function updateCamera(dt) {
   if (!P.man) { if (camFwd.dot(P.fwd) < -0.9) camFwd.addScaledVector(P.right, 0.4).normalize(); camFwd.lerp(P.fwd, 1 - Math.exp(-5.5 * dt)).normalize(); }   // in der Figur bleibt die Kamera stehen und zeigt sie von außen
   const portrait = camera.aspect < 1, dist = (portrait ? 34 : 27) + P.boost * 5 - P.brake * 4 + (P.man ? 16 : 0);
   camera.position.copy(P.pos).addScaledVector(camFwd, -dist).addScaledVector(UP, portrait ? 10 : 7.5);
-  if (G.shake > 0) { camera.position.x += rand(-1, 1) * G.shake * 1.4; camera.position.y += rand(-1, 1) * G.shake * 1.4; G.shake = Math.max(0, G.shake - dt * 2.4); }
+  if (G.shake > 0) { if (save.set.shake) { camera.position.x += rand(-1, 1) * G.shake * 1.4; camera.position.y += rand(-1, 1) * G.shake * 1.4; } G.shake = Math.max(0, G.shake - dt * 2.4); }
   camera.lookAt(t1.copy(P.pos).addScaledVector(camFwd, 70).addScaledVector(UP, 3));
   const fov = (portrait ? 84 : 62) + P.boost * 14 + (G.jump > 0 ? 34 * Math.min(1, (G.jump / JUMP) * 1.5) : G.out > 0 ? 34 * (1 - G.out / JUMP) ** 2 : 0); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); }
   if (G.closeup) { const c = G.closeup === 1 ? P : G.closeup, r = c.r || 5; camera.position.copy(c.pos).add(t1.set(r * 2.2, r * 1.3, r * 3.4).applyQuaternion(c.mesh.quaternion)); camera.lookAt(c.pos); }
@@ -863,7 +908,7 @@ function frame(now) {
     G.t += dt; G.stats.time += dt;
     G.obst.length = 0; for (const e of G.ents) if (e.alive && (e.kind === 'station' || e.kind === 'hauler' || (e.kind === 'rock' && e.r > 13))) G.obst.push(e);
     updatePlayer(dt);
-    if (!G.jump) for (const e of G.ents) { if (!e.alive) continue; if (e.fighter) updateFighter(e, dt); else updateStatic(e, dt); if (e.flashT > 0) e.flashT -= dt; lodAndPlume(e); }
+    if (!G.jump) for (const e of G.ents) { if (!e.alive) continue; if (e.fighter) updateFighter(e, dt); else updateStatic(e, dt); if (e.flashT > 0) e.flashT -= dt; lodAndPlume(e, dt); }
     updateCapital(dt); updateBolts(dt);
     for (let i = G.ents.length - 1; i >= 0; i--) if (!G.ents[i].alive) G.ents.splice(i, 1);
     if ((G.comboT -= dt) < 0) G.combo = 0;
@@ -878,7 +923,8 @@ function frame(now) {
     const threat = G.ents.some((e) => e.team === 1 && e.alive); if ((G.musT = (G.musT || 0) - dt) < 0) { G.musT = 1; if (G.endT <= 0) setScene((G.cap && !G.cap.dead) || G.ents.some((e) => e.alive && (e.kind === 'corvette' || e.kind === 'ace')) ? 'music_boss' : 'music_battle'); } G.intensity += ((threat ? 1 : 0.4) - G.intensity) * dt; setIntensity(G.intensity * (G.cap && !G.cap.dead ? 1.25 : G.ents.some((e) => e.def.big && e.alive) ? 1.1 : 0.85));
     updateWave(dt); if (G.hitT > 0) G.hitT -= dt;
     updateCamera(dt); updateJump(Math.min(0.05, raw)); fx.update(dt, camera); blast.update(dt); fx.streaks.bolts(G.bolts, G.t); fx.streaks.flush(); missileMesh.draw(G.bolts);
-    plume.flush(G.t); if (heat) { const on = !G.closeup && P.mesh.visible; heat.enabled = on; if (on) { const u = heat.uniforms; t1.copy(P.pos).addScaledVector(P.fwd, -9).project(camera); u.c.value.set(t1.x * 0.5 + 0.5, t1.y * 0.5 + 0.5); u.k.value = 0.5 + P.boost * 1.2 - P.brake * 0.3; u.time.value = G.t; u.asp.value = camera.aspect; } }
+    licht.update(dt); schilde.update(dt); druck.an = save.set.shake; const dr = druck.update(dt, camera); schattenBild(); umgebung();
+    plume.flush(G.t); if (heat) { const on = !G.closeup && P.mesh.visible; heat.enabled = on || dr; if (!on) heat.uniforms.k.value = 0; heat.uniforms.asp.value = camera.aspect; if (on) { const u = heat.uniforms; t1.copy(P.pos).addScaledVector(P.fwd, -9).project(camera); u.c.value.set(t1.x * 0.5 + 0.5, t1.y * 0.5 + 0.5); u.k.value = 0.5 + P.boost * 1.2 - P.brake * 0.3; u.time.value = G.t; u.asp.value = camera.aspect; } }
     if ((hudT -= dt) < 0) { hudT = 0.06; sfx.engine(1 + P.boost - P.brake * 0.7 + (P.man ? 0.6 : 0)); ui.hud({ P, G, remaining: remaining(), outside: G.outside }); }
   } else if (G.mode !== 'pause' && G.mode !== 'choice') {
     // Hangar und Titel: langsamer Kameraschwenk durch den Himmel
@@ -888,6 +934,7 @@ function frame(now) {
       showcase.position.set(0, tall ? 4.6 : 3.4, tall ? -40 : -22).applyMatrix4(camera.matrixWorld); showcase.rotation.set(0.28, showcase.rotation.y + dt * 0.5, 0.1);
       camera.getWorldDirection(t1); fill.position.copy(t1).multiplyScalar(-1).addScaledVector(UP, 0.6); rim.position.copy(t1).addScaledVector(UP, 0.9);
     }
+    licht.update(dt); schilde.aus(); umgebung(); if (sun.castShadow && showcase.children.length) { schatten.richte(showcase.position, 16); for (const c of showcase.children) werfen(c, true); }
     fx.update(dt, camera); blast.update(dt); fx.streaks.flush(); missileMesh.draw(G.bolts); warmUp();
     if (G.mode !== 'pause') { plume.flush(G.t); if (heat) heat.enabled = false; }
   }
@@ -895,6 +942,7 @@ function frame(now) {
   if (composer) composer.render(); else renderer.render(scene, camera);
 }
 
+function umgebung() { const t = performance.now() / 1000; far.userData.planet.material.uniforms.time.value = t; if (sterne.m.visible) sterne.update(camera, t, renderer.getPixelRatio()); }
 // Im Menü je Bild eine Textur hochladen und die Shader übersetzen, damit im Einsatz nichts stockt
 const warmDone = new Set(); let warmAt = 0;
 function warmUp() {
@@ -931,4 +979,4 @@ function toggleFullscreen() {   // Vollbild: klappt in Chrome, Edge, Firefox und
 function toHangar() { clearWorld(); G.mode = 'hangar'; G.mission = null; G.run = null; setScene('music_theme'); ui.hideChoice(); setIntensity(0.1); buildEnv(ENVS[['kerasis', 'belt', 'deep'][doneCount() % 3]]); ui.showHangar(); }
 window.claude?.hot?.snapshot?.(() => ({}));
 setupQuality(); buildEnv(ENVS.kerasis); ui.showTitle(); requestAnimationFrame(frame);
-if (new URLSearchParams(location.search).has('debug')) window.__nova = { getComposer: () => composer, scene, camera, rockModels, detailModels, blast, plume, getHeat: () => heat, spawn: (kinds) => kinds.forEach((k) => spawnGroup([k, 1], true)), musicInfo, klangInfo, sfx, G, P, save, renderer, AQ, surface, collide, startMission, MISSIONS, ENDLESS, kill, nextPhase, finishMission, input, toHangar };
+if (new URLSearchParams(location.search).has('debug')) window.__nova = { licht, schilde, druck, sterne, sun, hitPlayer, hullImpact, getComposer: () => composer, scene, camera, rockModels, detailModels, blast, plume, getHeat: () => heat, spawn: (kinds) => kinds.forEach((k) => spawnGroup([k, 1], true)), musicInfo, klangInfo, sfx, G, P, save, renderer, AQ, surface, collide, startMission, MISSIONS, ENDLESS, kill, nextPhase, finishMission, input, toHangar };
