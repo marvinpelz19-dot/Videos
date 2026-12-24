@@ -132,3 +132,4 @@ Das alte Cloud-System ist weg. Verloren sind: die ursprünglichen Fotos aus den 
 - Einstellungen „Wackeln“ (`set.shake`) und „Starke Blitze“ (`set.blitz`); Vorgabe aus, wenn das Gerät reduzierte Bewegung wünscht.
 - Prüfen: `werkzeuge/tests/grafik.cjs <Adresse> low medium high`, Bildvergleich `werkzeuge/tests/vorher-nachher.cjs <Adresse> <Bildvorsatz>`.
 - Vorschau statt Live: `VORSCHAU=1 bash werkzeuge/deploy-netlify.sh` lädt auf eine eigene Adresse, die Live-Seite bleibt unverändert. Neue Grafik erst nach Marvins Test live stellen.
+- Tablet: `werkzeuge/tests/tablet.cjs <Adresse> bedienung stoerung menue lage:1180x820` prüft mit echten Mehrfinger-Eingaben. Tasten im Einsatz müssen auf `touchstart` hören, `onclick` kommt nicht an, solange der andere Daumen lenkt (war beim Waffenwechsel so). Nach Anruf, Sperre oder App-Wechsel löst `allesLos()` alle Tasten, nach Grafikverlust wird das Umgebungslicht neu berechnet.

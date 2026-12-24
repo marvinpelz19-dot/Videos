@@ -7,7 +7,7 @@ export const audioState = { sound: true, music: true };
 const bank = {}, loops = {};   // bank: Name ohne Ziffer -> Varianten; loops: nahtlose Schleifen
 
 export function initAudio() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }   // iPad meldet nach Anruf oder Sperre „interrupted“
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   ctx = new AC({ latencyHint: 'interactive' });
   master = ctx.createDynamicsCompressor(); master.threshold.value = -12; master.knee.value = 12; master.ratio.value = 5; master.attack.value = 0.002; master.release.value = 0.16; master.connect(ctx.destination);
@@ -191,3 +191,5 @@ export function startMusic() {
   musicTimer = setInterval(() => { if (!ctx || ctx.state !== 'running') return; const sp = 60 / (84 + Math.min(1, intensity) * 30) / 4; if (nextT < ctx.currentTime) nextT = ctx.currentTime + 0.05; while (nextT < ctx.currentTime + 0.25) { musicStep(nextT); nextT += sp; } }, 60);
 }
 export function suspendAudio(s) { if (ctx) (s ? ctx.suspend() : ctx.resume()); }
+// Ton kommt nach einer Unterbrechung mit dem nächsten Tippen zurück
+for (const ev of ['touchend', 'pointerup', 'keydown']) addEventListener(ev, () => { if (ctx && ctx.state !== 'running' && !document.hidden) ctx.resume(); }, { capture: true, passive: true });
