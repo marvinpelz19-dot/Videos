@@ -103,7 +103,7 @@ Stand Meshy-Credits: zuletzt 331 von 991 (Anfang Dezember).
 
 - **Echtes Tablet:** Bildrate, Installation („Zum Home-Bildschirm“) und Offline-Betrieb wurden nur im Testbrowser geprüft. Vor dem Verschenken selbst ausprobieren. Wenn es ruckelt: Einstellungen → Grafik „Niedrig“.
 - **Switch-Hülle:** Maße (204×161 mm, Rücken 10 mm) stammen aus dem Gedächtnis. Nachmessen, dann `cover/huelle.html` anpassen und als PDF drucken.
-- **Comic-PDF** aus dem Chat zeigt noch das alte Schlussbild; neu erzeugen geht über `werkzeuge/` (Playwright, siehe Test `alle-einsaetze.cjs` und `cover/`). Nicht fertig automatisiert.
+- **Comic-PDF:** `npm run build`, dann `node werkzeuge/comic-pdf.cjs <Ziel.pdf>` (braucht Playwright). Das Skript meldet einen Fehler, wenn ein Bild fehlt, beschnitten ist oder eine Seite überläuft.
 - Alt: Marina „Ball“ statt „Bein“ im Satz zu Marvin; ob Marina im Comic „Mimsi“ heißen soll; der „Fitnessring“ ist ein Trainingsreifen; das Mini-Foto der Vorlage war nie angekommen.
 - Großschiffe (Rendite, Monopol), Türme, Generatoren, Tresorkern, Schildträger haben noch die eingebauten Formen.
 - **Datenschutz:** Im Comic steht der echte Name Kanders. Der Comic-Link ist öffentlich, die Netlify-Seite nicht in Suchmaschinen, aber für jeden mit Link offen. Die Fotos in `referenzbilder/` sind private Familienfotos: nicht weitergeben und nicht ins Internet stellen.
