@@ -188,7 +188,7 @@ beam.material.color.setRGB(1.2, 2.6, 6); beam.visible = false; scene.add(beam);
 const bossBeam = new THREE.Mesh(beam.geometry, new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); bossBeam.visible = false; scene.add(bossBeam);
 
 // ---------- Eingabe ----------
-const keys = {}, input = { sx: 0, sy: 0, fire: false, boost: false, stickId: -1, stx: 0, sty: 0, jx: 0, jy: 0 };
+const keys = {}, input = { sx: 0, sy: 0, fire: false, boost: false, stickId: null, stx: 0, sty: 0, jx: 0, jy: 0 };
 addEventListener('keydown', (e) => {
   if (e.repeat) return; keys[e.code] = true; if (G.mode !== 'play') { if (G.mode === 'pause' && (e.code === 'Escape' || e.code === 'KeyP')) setPause(false); return; }
   if (e.code === 'KeyQ') roll(-1); else if (e.code === 'KeyE') roll(1); else if (e.code === 'KeyF') nova(); else if (e.code === 'KeyR') maneuver('loop'); else if (e.code === 'KeyX') maneuver('turn');
@@ -197,7 +197,7 @@ addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
-const allesLos = () => { for (const k in keys) keys[k] = false; input.fire = input.boost = input.brake = false; input.stickId = -1; input.jx = input.jy = 0; stickEl.hidden = true; for (const b of document.querySelectorAll('#touch .down')) b.classList.remove('down'); };   // nach Anruf, Sperre oder App-Wechsel kommt kein Fingerende mehr an
+const allesLos = () => { for (const k in keys) keys[k] = false; input.fire = input.boost = input.brake = false; input.stickId = null; input.jx = input.jy = 0; stickEl.hidden = true; for (const b of document.querySelectorAll('#touch .down')) b.classList.remove('down'); };   // nach Anruf, Sperre oder App-Wechsel kommt kein Fingerende mehr an
 addEventListener('blur', () => { allesLos(); if (G.mode === 'play') setPause(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { allesLos(); if (G.mode === 'play') setPause(true); } });
 // Tablets entziehen Apps im Hintergrund die Grafik: anhalten, danach das Umgebungslicht neu berechnen (three.js lädt nur Bilder und Modelle selbst nach)
@@ -210,11 +210,11 @@ addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 // Im Vollbild nimmt der Browser Escape für sich und beendet nur das Vollbild: dann trotzdem anhalten und das Menü zeigen
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!(document.fullscreenElement || document.webkitFullscreenElement) && G.mode === 'play') setPause(true); });
-// Touch: linker Daumen steuert (Stick entsteht, wo der Daumen aufsetzt)
+// Touch: linker Daumen steuert (Stick entsteht, wo der Daumen aufsetzt). Das iPad vergibt auch negative Fingernummern: „kein Finger“ ist deshalb null, nie -1
 const stickEl = document.getElementById('stick'), knobEl = document.getElementById('knob');
 canvas.addEventListener('touchstart', (e) => {
-  e.preventDefault(); if (input.stickId >= 0 && ![...e.touches].some((t) => t.identifier === input.stickId)) input.stickId = -1;   // Finger ohne Ende (Systemgeste): Stick wieder freigeben
-  for (const t of e.changedTouches) if (input.stickId < 0) { input.stickId = t.identifier; input.stx = t.clientX; input.sty = t.clientY; input.jx = input.jy = 0; stickEl.hidden = false; stickEl.style.transform = `translate(${t.clientX}px,${t.clientY}px)`; knobEl.style.transform = 'translate(0,0)'; }
+  e.preventDefault(); if (input.stickId !== null && ![...e.touches].some((t) => t.identifier === input.stickId)) input.stickId = null;   // Finger ohne Ende (Systemgeste): Stick wieder freigeben
+  for (const t of e.changedTouches) if (input.stickId === null) { input.stickId = t.identifier; input.stx = t.clientX; input.sty = t.clientY; input.jx = input.jy = 0; stickEl.hidden = false; stickEl.style.transform = `translate(${t.clientX}px,${t.clientY}px)`; knobEl.style.transform = 'translate(0,0)'; }
 }, { passive: false });
 canvas.addEventListener('touchmove', (e) => {
   e.preventDefault();
@@ -223,7 +223,7 @@ canvas.addEventListener('touchmove', (e) => {
     input.jx = dx / R; input.jy = dy / R; knobEl.style.transform = `translate(${dx}px,${dy}px)`;
   }
 }, { passive: false });
-const endTouch = (e) => { for (const t of e.changedTouches) if (t.identifier === input.stickId) { input.stickId = -1; input.jx = input.jy = 0; stickEl.hidden = true; } };
+const endTouch = (e) => { for (const t of e.changedTouches) if (t.identifier === input.stickId) { input.stickId = null; input.jx = input.jy = 0; stickEl.hidden = true; } };
 canvas.addEventListener('touchend', endTouch); canvas.addEventListener('touchcancel', endTouch);
 
 // ---------- Objekte ----------
@@ -772,7 +772,7 @@ function updateBolts(dt) {
 // ---------- Spieler ----------
 function updatePlayer(dt) {
   let ix = 0, iy = 0;
-  if (input.stickId >= 0) { ix = input.jx; iy = input.jy; }
+  if (input.stickId !== null) { ix = input.jx; iy = input.jy; }
   else {
     ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); iy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   }

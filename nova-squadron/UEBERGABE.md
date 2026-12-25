@@ -133,3 +133,8 @@ Das alte Cloud-System ist weg. Verloren sind: die ursprünglichen Fotos aus den 
 - Prüfen: `werkzeuge/tests/grafik.cjs <Adresse> low medium high`, Bildvergleich `werkzeuge/tests/vorher-nachher.cjs <Adresse> <Bildvorsatz>`.
 - Vorschau statt Live: `VORSCHAU=1 bash werkzeuge/deploy-netlify.sh` lädt auf eine eigene Adresse, die Live-Seite bleibt unverändert. Neue Grafik erst nach Marvins Test live stellen.
 - Tablet: `werkzeuge/tests/tablet.cjs <Adresse> bedienung stoerung menue lage:1180x820` prüft mit echten Mehrfinger-Eingaben. Tasten im Einsatz müssen auf `touchstart` hören, `onclick` kommt nicht an, solange der andere Daumen lenkt (war beim Waffenwechsel so). Nach Anruf, Sperre oder App-Wechsel löst `allesLos()` alle Tasten, nach Grafikverlust wird das Umgebungslicht neu berechnet.
+
+## Stand 25.12.2026: Steuerung auf dem iPad
+
+- **Fehler:** iPadOS vergibt auch negative Fingernummern (`Touch.identifier`). Der Code nutzte `stickId < 0` als „kein Finger“, der Knopf wanderte mit, das Schiff blieb stur. „Kein Finger“ ist jetzt `null`. Test: `werkzeuge/tests/tablet.cjs <Adresse> fingernummer`.
+- **Live ist nicht gleich dieser Zweig:** Live läuft Fassung `66e6174672`, Quelltext in Commit `c798d80562` (Stand 24.12. plus Tablet-Korrekturen, ohne Zusatzgrafik). Dieser Zweig enthält zusätzlich die neue Grafik und liegt auf der Vorschau-Adresse, Freigabe durch Marvin steht aus.
