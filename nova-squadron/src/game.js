@@ -50,7 +50,7 @@ const hemi = new THREE.HemisphereLight(0x8899bb, 0x221122, 0.9); scene.add(hemi)
 const sun = new THREE.DirectionalLight(0xffffff, 3.2); scene.add(sun);
 const fill = new THREE.DirectionalLight(0xbfd4ff, 0.9); scene.add(fill);
 const rim = new THREE.DirectionalLight(0x9fc4ff, 2.4); scene.add(rim);    // Konturlicht von vorn oben: zeichnet die Silhouetten nach
-const pmrem = new THREE.PMREMGenerator(renderer), envCache = {};   // Aufhelllicht von der Kamera her
+const pmrem = new THREE.PMREMGenerator(renderer), envCache = {}, envSrc = {};   // Aufhelllicht von der Kamera her
 let composer = null, bloom = null, heat = null;
 const HeatShader = { uniforms: { tDiffuse: { value: null }, c: { value: new THREE.Vector2(0.5, 0.5) }, k: { value: 0 }, time: { value: 0 }, asp: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
@@ -90,7 +90,7 @@ addEventListener('resize', resize);
 // ---------- Welt ----------
 const texLoader = new THREE.TextureLoader(), texCache = {};
 function tex(name) {
-  if (!texCache[name]) { const t = texLoader.load(globalThis.NOVA_ASSETS?.[name] || `./assets/${name}.jpg`, (tt) => { if (name.startsWith('sky')) { const e = tt.clone(); e.mapping = THREE.EquirectangularReflectionMapping; e.wrapS = THREE.RepeatWrapping; e.repeat.x = 1; e.needsUpdate = true; envCache[name] = pmrem.fromEquirectangular(e).texture; if (curSky === name) scene.environment = envCache[name]; } }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache[name] = t; }
+  if (!texCache[name]) { const t = texLoader.load(globalThis.NOVA_ASSETS?.[name] || `./assets/${name}.jpg`, (tt) => { if (name.startsWith('sky')) { const e = tt.clone(); e.mapping = THREE.EquirectangularReflectionMapping; e.wrapS = THREE.RepeatWrapping; e.repeat.x = 1; e.needsUpdate = true; envSrc[name] = e; envCache[name] = pmrem.fromEquirectangular(e).texture; if (curSky === name) scene.environment = envCache[name]; } }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache[name] = t; }
   return texCache[name];
 }
 const skyMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false });
@@ -181,7 +181,7 @@ beam.material.color.setRGB(1.2, 2.6, 6); beam.visible = false; scene.add(beam);
 const bossBeam = new THREE.Mesh(beam.geometry, new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); bossBeam.visible = false; scene.add(bossBeam);
 
 // ---------- Eingabe ----------
-const keys = {}, input = { sx: 0, sy: 0, fire: false, boost: false, stickId: -1, stx: 0, sty: 0, jx: 0, jy: 0 };
+const keys = {}, input = { sx: 0, sy: 0, fire: false, boost: false, stickId: null, stx: 0, sty: 0, jx: 0, jy: 0 };
 addEventListener('keydown', (e) => {
   if (e.repeat) return; keys[e.code] = true; if (G.mode !== 'play') { if (G.mode === 'pause' && (e.code === 'Escape' || e.code === 'KeyP')) setPause(false); return; }
   if (e.code === 'KeyQ') roll(-1); else if (e.code === 'KeyE') roll(1); else if (e.code === 'KeyF') nova(); else if (e.code === 'KeyR') maneuver('loop'); else if (e.code === 'KeyX') maneuver('turn');
@@ -190,8 +190,13 @@ addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; input.fire = false; if (G.mode === 'play') setPause(true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play') setPause(true); });
+const allesLos = () => { for (const k in keys) keys[k] = false; input.fire = input.boost = input.brake = false; input.stickId = null; input.jx = input.jy = 0; stickEl.hidden = true; for (const b of document.querySelectorAll('#touch .down')) b.classList.remove('down'); };   // nach Anruf, Sperre oder App-Wechsel kommt kein Fingerende mehr an
+addEventListener('blur', () => { allesLos(); if (G.mode === 'play') setPause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { allesLos(); if (G.mode === 'play') setPause(true); } });
+// Tablets entziehen Apps im Hintergrund die Grafik: anhalten, danach das Umgebungslicht neu berechnen (three.js lädt nur Bilder und Modelle selbst nach)
+canvas.addEventListener('webglcontextlost', () => { allesLos(); if (G.mode === 'play') setPause(true); });
+canvas.addEventListener('webglcontextrestored', () => { for (const n in envSrc) { envSrc[n].needsUpdate = true; envCache[n] = pmrem.fromEquirectangular(envSrc[n]).texture; } scene.environment = envCache[curSky] || null; });
+addEventListener('orientationchange', () => setTimeout(resize, 350));   // iPad meldet die neue Größe teils verspätet
 // Am PC steuert nur die Tastatur. Die Maus schießt (linke Taste), sonst nichts.
 canvas.addEventListener('mousedown', (e) => { if (e.button === 0) input.fire = true; });
 addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; });
@@ -201,8 +206,8 @@ for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEve
 // Touch: linker Daumen steuert (Stick entsteht, wo der Daumen aufsetzt)
 const stickEl = document.getElementById('stick'), knobEl = document.getElementById('knob');
 canvas.addEventListener('touchstart', (e) => {
-  e.preventDefault();
-  for (const t of e.changedTouches) if (input.stickId < 0) { input.stickId = t.identifier; input.stx = t.clientX; input.sty = t.clientY; input.jx = input.jy = 0; stickEl.hidden = false; stickEl.style.transform = `translate(${t.clientX}px,${t.clientY}px)`; knobEl.style.transform = 'translate(0,0)'; }
+  e.preventDefault(); if (input.stickId !== null && ![...e.touches].some((t) => t.identifier === input.stickId)) input.stickId = null;   // Finger ohne Ende (Systemgeste): Stick wieder freigeben
+  for (const t of e.changedTouches) if (input.stickId === null) { input.stickId = t.identifier; input.stx = t.clientX; input.sty = t.clientY; input.jx = input.jy = 0; stickEl.hidden = false; stickEl.style.transform = `translate(${t.clientX}px,${t.clientY}px)`; knobEl.style.transform = 'translate(0,0)'; }
 }, { passive: false });
 canvas.addEventListener('touchmove', (e) => {
   e.preventDefault();
@@ -211,7 +216,7 @@ canvas.addEventListener('touchmove', (e) => {
     input.jx = dx / R; input.jy = dy / R; knobEl.style.transform = `translate(${dx}px,${dy}px)`;
   }
 }, { passive: false });
-const endTouch = (e) => { for (const t of e.changedTouches) if (t.identifier === input.stickId) { input.stickId = -1; input.jx = input.jy = 0; stickEl.hidden = true; } };
+const endTouch = (e) => { for (const t of e.changedTouches) if (t.identifier === input.stickId) { input.stickId = null; input.jx = input.jy = 0; stickEl.hidden = true; } };
 canvas.addEventListener('touchend', endTouch); canvas.addEventListener('touchcancel', endTouch);
 
 // ---------- Objekte ----------
@@ -722,7 +727,7 @@ function updateBolts(dt) {
 // ---------- Spieler ----------
 function updatePlayer(dt) {
   let ix = 0, iy = 0;
-  if (input.stickId >= 0) { ix = input.jx; iy = input.jy; }
+  if (input.stickId !== null) { ix = input.jx; iy = input.jy; }
   else {
     ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); iy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   }
