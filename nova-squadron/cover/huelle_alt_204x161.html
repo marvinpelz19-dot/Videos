@@ -1,0 +1,85 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Trade Force Spielhülle</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Chakra+Petch:wght@500;600;700&family=Comic+Neue:wght@700&display=swap">
+<style>
+@page { size: A4 landscape; margin: 0; } * { box-sizing: border-box; } html, body { margin: 0; }
+body { font-family: "Chakra Petch", "Liberation Sans", Arial, sans-serif; color: #f4ead2; }
+.sheet { width: 297mm; height: 210mm; position: relative; page-break-after: always; display: grid; place-items: center; background: #fff; }
+.note { position: absolute; top: 7mm; left: 0; right: 0; text-align: center; font-size: 9pt; color: #555; font-family: "Liberation Sans", Arial, sans-serif; }
+.cut { position: absolute; pointer-events: none; } .cut i { position: absolute; background: #000; }
+.cut .h { width: 6mm; height: 0.2mm; } .cut .v { width: 0.2mm; height: 6mm; }
+.wrap { width: 204mm; height: 161mm; display: grid; grid-template-columns: 97mm 10mm 97mm; position: relative; }
+.ink { --navy: #0b1330; --ink: #14131a; --yellow: #ffd84a; --orange: #ff8a3c; --red: #c8281e; --paper: #f4ead2; }
+/* Vorderseite */
+.front { background: var(--navy); display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+.front img { width: 97mm; height: 146mm; object-fit: cover; display: block; }
+.fband { display: flex; align-items: center; justify-content: space-between; gap: 2mm; padding: 0 4mm; background: linear-gradient(90deg, #0b1330, #16245a); border-top: 0.7mm solid var(--yellow); }
+.fband b { font-family: "Bangers", Impact, sans-serif; font-weight: 400; font-size: 13pt; letter-spacing: 0.6pt; color: var(--yellow); line-height: 1; }
+.fband small { display: block; font-size: 6pt; letter-spacing: 1.4pt; text-transform: uppercase; color: var(--orange); margin-top: 0.6mm; }
+.paw { flex: none; width: 11mm; height: 11mm; border-radius: 50%; background: var(--paper); color: var(--ink); display: grid; place-items: center; text-align: center; font-size: 4.3pt; font-weight: 700; line-height: 1.05; border: 0.5mm solid var(--ink); transform: rotate(-8deg); box-shadow: 0.6mm 0.6mm 0 var(--red); }
+.paw svg { width: 4.6mm; height: 4.6mm; display: block; margin: 0 auto 0.2mm; }
+/* Rücken */
+.spine { background: var(--orange); border-left: 0.5mm solid var(--ink); border-right: 0.5mm solid var(--ink); position: relative; overflow: hidden; }
+.spine span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); white-space: nowrap; font-family: "Bangers", Impact, sans-serif; font-size: 17pt; letter-spacing: 1.6pt; color: var(--ink); }
+.spine i { position: absolute; left: 0; right: 0; height: 14mm; background: var(--navy); } .spine i:first-child { top: 0; } .spine i:last-child { bottom: 0; }
+.spine em { position: absolute; left: 50%; bottom: 3mm; transform: translateX(-50%); font-style: normal; z-index: 1; }
+.spine em svg { width: 6mm; height: 6mm; display: block; color: var(--yellow); }
+/* Rückseite */
+.back { background: var(--navy) radial-gradient(rgba(255,255,255,.08) 0.22mm, transparent 0.3mm) 0 0 / 2.6mm 2.6mm; padding: 4.5mm 4.5mm 3.5mm; display: grid; grid-template-rows: auto auto auto auto auto 1fr auto; gap: 1.7mm; overflow: hidden; }
+.back h2 { margin: 0; font-family: "Bangers", Impact, sans-serif; font-weight: 400; font-size: 13.4pt; line-height: 1.02; letter-spacing: 0.5pt; color: var(--yellow); text-shadow: 0.45mm 0.45mm 0 var(--red); transform: rotate(-1.4deg); transform-origin: left; }
+.lead { margin: 0; font-size: 6.6pt; line-height: 1.36; font-weight: 500; } .lead b { color: var(--yellow); font-weight: 700; }
+.shots { display: grid; grid-template-columns: 1.55fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 1.6mm; height: 31mm; }
+.shots img { width: 100%; height: 100%; min-height: 0; object-fit: cover; display: block; border: 0.55mm solid var(--paper); box-shadow: 0.8mm 0.8mm 0 #000; }
+.shots img:first-child { grid-row: 1 / 3; transform: rotate(-1.2deg); } .shots img:nth-child(2) { transform: rotate(1.4deg); } .shots img:nth-child(3) { transform: rotate(-0.8deg); }
+.comic { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6mm; position: relative; }
+.comic img { width: 100%; aspect-ratio: 16 / 8.6; object-fit: cover; display: block; border: 0.55mm solid var(--ink); outline: 0.3mm solid var(--paper); }
+.comic .bub { position: absolute; right: -1mm; top: -2.2mm; background: #fff; color: var(--ink); border: 0.5mm solid var(--ink); border-radius: 2.6mm; border-bottom-right-radius: 0.4mm; padding: 0.6mm 1.8mm 0.8mm; font-family: "Comic Neue", "Comic Sans MS", sans-serif; font-weight: 700; font-size: 6.2pt; transform: rotate(3deg); box-shadow: 0.5mm 0.5mm 0 rgba(0,0,0,.6); }
+.feat { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.8mm 3mm; font-size: 6.5pt; font-weight: 600; line-height: 1.25; }
+.feat li { padding-left: 3.2mm; position: relative; } .feat li::before { content: "★"; position: absolute; left: 0; color: var(--orange); }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6mm; align-self: center; }
+.mode { background: rgba(255,255,255,.07); border: 0.3mm solid rgba(255,216,74,.55); border-radius: 1.6mm; padding: 1.4mm 1mm 1.2mm; text-align: center; font-size: 5.4pt; font-weight: 600; line-height: 1.2; }
+.mode svg { width: 7.5mm; height: 7.5mm; display: block; margin: 0 auto 0.8mm; color: var(--yellow); } .mode b { display: block; font-size: 5.9pt; color: var(--yellow); letter-spacing: 0.3pt; text-transform: uppercase; }
+.bottom { display: grid; grid-template-columns: 1fr auto; gap: 2.5mm; align-items: end; }
+.info { display: grid; grid-template-columns: auto 1fr; gap: 0.35mm 2mm; font-size: 5.5pt; line-height: 1.25; margin: 0; background: var(--paper); color: var(--ink); padding: 1.5mm 2mm; border: 0.45mm solid var(--ink); }
+.info dt { font-weight: 700; text-transform: uppercase; letter-spacing: 0.3pt; } .info dd { margin: 0; font-weight: 500; }
+.badges { display: grid; gap: 1.4mm; justify-items: center; }
+.rate { width: 15mm; border: 0.5mm solid var(--ink); background: var(--yellow); color: var(--ink); text-align: center; padding: 0.9mm 0.6mm 0.8mm; font-weight: 700; font-size: 4.6pt; line-height: 1.12; text-transform: uppercase; } .rate b { display: block; font-family: "Bangers", Impact, sans-serif; font-weight: 400; font-size: 12.5pt; line-height: 0.95; }
+.rate.b { background: var(--paper); } .rate.b b { font-size: 9pt; }
+.fine { grid-column: 1 / -1; margin: 0; font-size: 4.5pt; line-height: 1.3; color: #aeb6d6; }
+/* QR-Karte */
+.card { width: 92mm; height: 150mm; background: var(--navy) radial-gradient(rgba(255,255,255,.08) 0.22mm, transparent 0.3mm) 0 0 / 2.6mm 2.6mm; padding: 7mm 7mm 5mm; display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 3.5mm; }
+.card h1 { margin: 0; font-family: "Bangers", Impact, sans-serif; font-weight: 400; font-size: 27pt; letter-spacing: 0.8pt; color: var(--yellow); text-shadow: 0.6mm 0.6mm 0 var(--red); transform: rotate(-2deg); transform-origin: left; line-height: 1; }
+.card .sub { margin: -1.5mm 0 0; font-size: 7.4pt; letter-spacing: 1.7pt; text-transform: uppercase; color: var(--orange); font-weight: 700; }
+.qr { background: #fff; border: 0.8mm solid var(--ink); box-shadow: 1.4mm 1.4mm 0 var(--red); padding: 2mm; width: 62mm; justify-self: center; } .qr img { width: 100%; display: block; }
+.card ol { margin: 0; padding: 3mm 3mm 3mm 8mm; background: var(--paper); color: var(--ink); border: 0.5mm solid var(--ink); font-size: 7.6pt; line-height: 1.35; font-weight: 500; align-self: start; } .card li { margin-bottom: 1mm; } .card li b { font-weight: 700; }
+.card .foot { font-size: 6.6pt; color: #aeb6d6; display: flex; justify-content: space-between; gap: 3mm; align-items: end; } .card .foot b { color: var(--yellow); font-size: 8pt; }
+</style></head><body>
+<section class="sheet"><p class="note">Einleger für die Spielhülle · 204 × 161 mm (Rückseite 97 · Rücken 10 · Vorderseite 97) · in 100 % drucken, an den Marken schneiden</p>
+<div class="cut" style="width:204mm;height:161mm"><i class="h" style="left:-9mm;top:0"></i><i class="h" style="right:-9mm;top:0"></i><i class="h" style="left:-9mm;bottom:0"></i><i class="h" style="right:-9mm;bottom:0"></i><i class="v" style="left:0;top:-9mm"></i><i class="v" style="right:0;top:-9mm"></i><i class="v" style="left:0;bottom:-9mm"></i><i class="v" style="right:0;bottom:-9mm"></i><i class="v" style="left:97mm;top:-9mm"></i><i class="v" style="left:107mm;top:-9mm"></i><i class="v" style="left:97mm;bottom:-9mm"></i><i class="v" style="left:107mm;bottom:-9mm"></i></div>
+<div class="wrap ink" id="wrap">
+<div class="back" id="back">
+<h2>Der Unternehmerverband will den Wettbewerb abschaffen. Mit freundlichen kollegialen Grüßen.</h2>
+<p class="lead"><b>Marc Heistermann</b> steigt selbst ins Cockpit. An seiner Seite: Sicherheitschef <b>Charlie</b>, Co-Pilot <b>Mini</b> und die ganze Familie. Astrid führt die Leitstelle, Nick und Marina fliegen Flügel, Jan schraubt, Paula navigiert, Marvin erfindet. Oma Helga strickt. Opa Hans findet das alles unnötig.</p>
+<div class="shots"><img src="shot1.jpg" alt=""><img src="shot2.jpg" alt=""><img src="shot3.jpg" alt=""></div>
+<div class="comic"><img src="../assets/f_dinner.jpg" alt=""><img src="../assets/x_out_2.jpg" alt=""><span class="bub">Wuff.</span></div>
+<ul class="feat"><li>8 Einsätze im Essen-System</li><li>55 Seiten Comic, der mit jedem Sieg weitergeht</li><li>Wellen-Gefecht ohne Ende</li><li>3 Schiffe, 5 Waffen, 1 Dentalstick</li><li>Unendlich Leben, unendlich Munition</li><li>Gegner: Heuschrecken, Abmahner, Liquidatoren</li></ul>
+<div class="modes">
+<div class="mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M9 12l5 3V9z" fill="currentColor"/></svg><b>Tablet-Modus</b>Quer halten, Ton an</div>
+<div class="mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12V9a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v3"/><path d="M2.5 13a2 2 0 0 1 4 0v2h11v-2a2 2 0 0 1 4 0v5h-19z"/><path d="M5 18v2M19 18v2"/></svg><b>Sofa-Modus</b>Mit Kaffee und Rote-Bete-Saft</div>
+<div class="mode"><svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="6" cy="10" rx="2" ry="2.7"/><ellipse cx="10" cy="6.2" rx="2" ry="2.7"/><ellipse cx="14.4" cy="6.2" rx="2" ry="2.7"/><ellipse cx="18.3" cy="10" rx="2" ry="2.7"/><path d="M12.200 11.200c-3 0-5.700 3.200-5.700 5.600 0 1.900 1.500 2.700 3 2.700 1 0 1.700-.5 2.700-.5s1.700.5 2.700.5c1.500 0 3-.8 3-2.700 0-2.400-2.700-5.600-5.700-5.600z"/></svg><b>Schoß-Modus</b>Charlie liegt drauf, du fliegst trotzdem</div>
+</div>
+<div class="bottom">
+<dl class="info"><dt>Spieler</dt><dd>1 Kommandant, 1 Hund als Co-Pilot</dd><dt>Speicher</dt><dd>40 MB und ein Käseleckerli</dd><dt>Sprachen</dt><dd>Deutsch, Juristendeutsch, Wuff</dd><dt>Zubehör</dt><dd>Gesunde Duplos empfohlen</dd><dt>Internet</dt><dd>Nur zum ersten Laden</dd></dl>
+<div class="badges"><div class="rate">Geprüft von<b>OMA</b>Helga</div><div class="rate b">Opa Hans:<b>„Unnötig“</b></div></div>
+<p class="fine">Der QR-Code liegt in der Hülle. Für die Herstellung dieses Spiels wurde kein Baguette verletzt. Bagger Iversen steht noch. Alle Verbände, Schiffe und Gegner sind frei erfunden; Ähnlichkeiten mit lebenden Familienmitgliedern sind volle Absicht. Ein Geschenk für Marc.</p>
+</div>
+</div>
+<div class="spine"><i></i><span>TRADE FORCE</span><em><svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="6" cy="10" rx="2" ry="2.7"/><ellipse cx="10" cy="6.2" rx="2" ry="2.7"/><ellipse cx="14.4" cy="6.2" rx="2" ry="2.7"/><ellipse cx="18.3" cy="10" rx="2" ry="2.7"/><path d="M12.200 11.200c-3 0-5.700 3.200-5.700 5.600 0 1.900 1.500 2.700 3 2.700 1 0 1.700-.5 2.700-.5s1.700.5 2.700.5c1.500 0 3-.8 3-2.700 0-2.400-2.700-5.600-5.700-5.600z"/></svg></em><i></i></div>
+<div class="front" id="front"><img src="trade-force-cover.jpg" alt=""><div class="fband"><div><b>NOVA SQUADRON</b><small>Das Spiel zum Kommandanten</small></div><div class="paw"><div><svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="6" cy="10" rx="2" ry="2.7"/><ellipse cx="10" cy="6.2" rx="2" ry="2.7"/><ellipse cx="14.4" cy="6.2" rx="2" ry="2.7"/><ellipse cx="18.3" cy="10" rx="2" ry="2.7"/><path d="M12.200 11.200c-3 0-5.700 3.200-5.700 5.600 0 1.900 1.500 2.700 3 2.700 1 0 1.700-.5 2.700-.5s1.700.5 2.700.5c1.500 0 3-.8 3-2.700 0-2.400-2.700-5.600-5.700-5.600z"/></svg>Charlie<br>geprüft</div></div></div></div>
+</div></section>
+<section class="sheet"><p class="note">QR-Karte zum Einlegen · 92 × 150 mm · in 100 % drucken, an den Marken schneiden</p>
+<div class="cut" style="width:92mm;height:150mm"><i class="h" style="left:-9mm;top:0"></i><i class="h" style="right:-9mm;top:0"></i><i class="h" style="left:-9mm;bottom:0"></i><i class="h" style="right:-9mm;bottom:0"></i><i class="v" style="left:0;top:-9mm"></i><i class="v" style="right:0;top:-9mm"></i><i class="v" style="left:0;bottom:-9mm"></i><i class="v" style="right:0;bottom:-9mm"></i></div>
+<div class="card ink" id="card"><h1>TRADE FORCE</h1><p class="sub">Nova Squadron · Der Krieg um Essen</p>
+<div class="qr"><img src="qr.svg" alt="QR-Code"></div>
+<ol><li>QR-Code mit dem Tablet scannen und die Seite einmal ganz laden lassen.</li><li><b>iPad:</b> in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“.<br><b>Android:</b> im Chrome-Menü „App installieren“.</li><li>Das Symbol „Trade Force“ antippen. Ab jetzt läuft das Spiel auch ohne Internet.</li></ol>
+<div class="foot"><span><b>Für Marc.</b><br>Der Spielstand bleibt auf deinem Tablet gespeichert.</span><span>trade-force-essen.netlify.app</span></div></div></section>
+</body></html>
